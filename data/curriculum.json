@@ -1,0 +1,181 @@
+{
+  "subject": {
+    "slug": "data-structures",
+    "name": "Data Structures",
+    "branch": "CSE",
+    "description": "Core data structures in C: memory, linear structures, trees, graphs and hashing. MVP curriculum, manually curated; not a complete B.Tech syllabus."
+  },
+  "concepts": [
+    {
+      "slug": "c-basics", "name": "C Basics", "semester": 1, "difficulty": 1, "prerequisites": [],
+      "description": "Program structure, expressions, operators, control flow and basic input/output in C.",
+      "objectives": ["Trace integer arithmetic including division and remainder", "Write and compile a program with main()", "Use if/else and loops correctly"],
+      "resource": {"title": "C (programming language) overview", "url": "https://en.wikipedia.org/wiki/C_(programming_language)"}
+    },
+    {
+      "slug": "variables-types", "name": "Variables and Data Types", "semester": 1, "difficulty": 1, "prerequisites": ["c-basics"],
+      "description": "How C stores values: integer, floating-point and character types, sizes, conversions and const.",
+      "objectives": ["Choose an appropriate type for a value", "Predict implicit conversion results", "Use const correctly"],
+      "resource": {"title": "Data types", "url": "https://en.wikipedia.org/wiki/Data_type"}
+    },
+    {
+      "slug": "functions", "name": "Functions", "semester": 1, "difficulty": 2, "prerequisites": ["variables-types"],
+      "description": "Defining, declaring and calling functions; parameter passing by value; return values and scope.",
+      "objectives": ["Write functions with prototypes", "Explain pass-by-value", "Reason about local scope"],
+      "resource": {"title": "Subroutines", "url": "https://en.wikipedia.org/wiki/Subroutine"}
+    },
+    {
+      "slug": "arrays", "name": "Arrays", "semester": 2, "difficulty": 2, "prerequisites": ["variables-types"],
+      "description": "Fixed-size contiguous collections, zero-based indexing, bounds and traversal.",
+      "objectives": ["Index and traverse arrays safely", "Explain out-of-bounds risk", "Compute element positions"],
+      "resource": {"title": "Array data structure", "url": "https://en.wikipedia.org/wiki/Array_(data_structure)"}
+    },
+    {
+      "slug": "pointers", "name": "Pointers", "semester": 2, "difficulty": 3, "prerequisites": ["c-basics", "variables-types"],
+      "description": "Addresses, the address-of and dereference operators, pointer arithmetic and uninitialised pointers.",
+      "objectives": ["Read and write through a pointer", "Predict pointer arithmetic results", "Avoid dereferencing invalid pointers"],
+      "resource": {"title": "Pointers in programming", "url": "https://en.wikipedia.org/wiki/Pointer_(computer_programming)"}
+    },
+    {
+      "slug": "recursion", "name": "Recursion", "semester": 2, "difficulty": 3, "prerequisites": ["functions"],
+      "description": "Functions that call themselves: base cases, recursive cases and call-stack behaviour.",
+      "objectives": ["Identify base and recursive cases", "Trace a recursive call stack", "Recognise stack overflow causes"],
+      "resource": {"title": "Recursion in computer science", "url": "https://en.wikipedia.org/wiki/Recursion_(computer_science)"}
+    },
+    {
+      "slug": "linked-lists", "name": "Linked Lists", "semester": 3, "difficulty": 3, "prerequisites": ["pointers"],
+      "description": "Nodes connected by pointers; insertion, deletion and traversal; cost of random access.",
+      "objectives": ["Insert at head and tail", "Delete a node without losing the list", "State access complexity"],
+      "resource": {"title": "Linked list", "url": "https://en.wikipedia.org/wiki/Linked_list"}
+    },
+    {
+      "slug": "stacks", "name": "Stacks", "semester": 3, "difficulty": 2, "prerequisites": ["arrays"],
+      "description": "Last-in first-out structure with push and pop; applications such as expression checking.",
+      "objectives": ["Trace push/pop sequences", "Implement a stack on an array", "Pick problems suited to a stack"],
+      "resource": {"title": "Stack (abstract data type)", "url": "https://en.wikipedia.org/wiki/Stack_(abstract_data_type)"}
+    },
+    {
+      "slug": "queues", "name": "Queues", "semester": 3, "difficulty": 2, "prerequisites": ["arrays"],
+      "description": "First-in first-out structure with enqueue and dequeue, including circular array queues.",
+      "objectives": ["Trace enqueue/dequeue sequences", "Explain circular queues", "Detect full and empty states"],
+      "resource": {"title": "Queue (abstract data type)", "url": "https://en.wikipedia.org/wiki/Queue_(abstract_data_type)"}
+    },
+    {
+      "slug": "trees", "name": "Trees", "semester": 3, "difficulty": 3, "prerequisites": ["linked-lists", "recursion"],
+      "description": "Hierarchical structures: nodes, edges, leaves, height and recursive definitions.",
+      "objectives": ["Use tree terminology precisely", "Relate nodes and edges", "Describe trees recursively"],
+      "resource": {"title": "Tree (data structure)", "url": "https://en.wikipedia.org/wiki/Tree_(data_structure)"}
+    },
+    {
+      "slug": "binary-trees", "name": "Binary Trees", "semester": 3, "difficulty": 3, "prerequisites": ["trees"],
+      "description": "Trees where each node has at most two children; level counts and traversal orders.",
+      "objectives": ["Perform inorder, preorder and postorder traversal", "Count nodes per level", "Implement traversal recursively"],
+      "resource": {"title": "Binary tree", "url": "https://en.wikipedia.org/wiki/Binary_tree"}
+    },
+    {
+      "slug": "bst", "name": "Binary Search Trees", "semester": 3, "difficulty": 3, "prerequisites": ["binary-trees"],
+      "description": "Ordered binary trees supporting search, insert and delete; shape determines performance.",
+      "objectives": ["State the BST invariant", "Insert and search keys", "Explain degenerate trees"],
+      "resource": {"title": "Binary search tree", "url": "https://en.wikipedia.org/wiki/Binary_search_tree"}
+    },
+    {
+      "slug": "avl-trees", "name": "AVL Trees", "semester": 4, "difficulty": 4, "prerequisites": ["bst"],
+      "description": "Self-balancing BSTs that keep height differences within one using rotations.",
+      "objectives": ["Compute balance factors", "Choose the correct rotation", "Justify the logarithmic height bound"],
+      "resource": {"title": "AVL tree", "url": "https://en.wikipedia.org/wiki/AVL_tree"}
+    },
+    {
+      "slug": "heaps", "name": "Heaps", "semester": 4, "difficulty": 3, "prerequisites": ["binary-trees", "arrays"],
+      "description": "Complete binary trees stored in arrays that keep the extreme element at the root.",
+      "objectives": ["Map heap indices to parents and children", "Insert with sift-up", "State heap operation costs"],
+      "resource": {"title": "Heap (data structure)", "url": "https://en.wikipedia.org/wiki/Heap_(data_structure)"}
+    },
+    {
+      "slug": "graphs", "name": "Graphs", "semester": 4, "difficulty": 4, "prerequisites": ["linked-lists", "queues", "stacks"],
+      "description": "Vertices and edges; adjacency representations; breadth-first and depth-first traversal.",
+      "objectives": ["Choose a graph representation", "Run BFS and DFS", "Relate traversals to queues and stacks"],
+      "resource": {"title": "Graph (abstract data type)", "url": "https://en.wikipedia.org/wiki/Graph_(abstract_data_type)"}
+    },
+    {
+      "slug": "hashing", "name": "Hashing", "semester": 4, "difficulty": 3, "prerequisites": ["arrays", "linked-lists"],
+      "description": "Hash functions and tables; collisions and resolution by chaining or probing.",
+      "objectives": ["Explain collisions", "Implement chaining", "Reason about average-case lookup"],
+      "resource": {"title": "Hash table", "url": "https://en.wikipedia.org/wiki/Hash_table"}
+    },
+    {
+      "slug": "b-trees", "name": "B-Trees", "semester": 5, "difficulty": 5, "prerequisites": ["bst"],
+      "description": "Wide, balanced multiway search trees designed to minimise disk accesses.",
+      "objectives": ["Explain why nodes hold many keys", "State B-tree structural invariants", "Relate keys to child counts"],
+      "resource": {"title": "B-tree", "url": "https://en.wikipedia.org/wiki/B-tree"}
+    }
+  ],
+  "questions": [
+    {"c": "c-basics", "d": 1, "q": "What does printf(\"%d\", 7 / 2); print in C?", "o": ["3.5", "3", "4", "3.0"], "a": 1, "e": "Both operands are int, so C performs integer division and discards the fractional part: 7 / 2 is 3."},
+    {"c": "c-basics", "d": 1, "q": "Which function is the standard entry point of a hosted C program?", "o": ["start()", "main()", "init()", "run()"], "a": 1, "e": "Execution of a hosted C program begins at main()."},
+    {"c": "c-basics", "d": 1, "q": "What is the value of 17 % 5 in C?", "o": ["3", "2", "3.4", "12"], "a": 1, "e": "% gives the remainder. 17 = 3 * 5 + 2, so the result is 2."},
+
+    {"c": "variables-types", "d": 2, "q": "The C standard guarantees that sizeof(char) is:", "o": ["2", "4", "1", "platform dependent"], "a": 2, "e": "sizeof(char) is defined to be 1. A char may have more than 8 bits on unusual platforms, but sizeof counts in chars."},
+    {"c": "variables-types", "d": 2, "q": "After float f = 7 / 2; what value does f hold?", "o": ["3.5", "3.0", "4.0", "The code does not compile"], "a": 1, "e": "7 / 2 is evaluated as integer division first (3), then the int 3 is converted to float 3.0."},
+    {"c": "variables-types", "d": 1, "q": "Which declaration prevents the variable from being modified after initialisation?", "o": ["static int n = 5;", "const int n = 5;", "extern int n = 5;", "register int n = 5;"], "a": 1, "e": "const marks the object as read-only; attempting to assign to it is an error."},
+
+    {"c": "functions", "d": 1, "q": "A function receives an int parameter by value and changes it. What happens to the caller's variable?", "o": ["It changes too", "It is unchanged", "It becomes 0", "The program fails to compile"], "a": 1, "e": "C copies the argument. The function modifies its own copy, so the caller's variable is unaffected."},
+    {"c": "functions", "d": 1, "q": "What does void mean in the declaration void show(int n);?", "o": ["The function takes no arguments", "The function returns no value", "The parameter may be any type", "The function cannot be called"], "a": 1, "e": "A void return type means the function returns no value."},
+    {"c": "functions", "d": 2, "q": "What is the purpose of a function prototype?", "o": ["It allocates memory for the function", "It tells the compiler the name, return type and parameter types before the definition appears", "It makes the function run faster", "It prevents recursion"], "a": 1, "e": "A prototype lets the compiler check calls made before the function is defined."},
+
+    {"c": "arrays", "d": 1, "q": "For int a[5]; which indices are valid?", "o": ["1 to 5", "0 to 5", "0 to 4", "0 to 3"], "a": 2, "e": "Arrays are zero-based, so five elements occupy indices 0 through 4."},
+    {"c": "arrays", "d": 2, "q": "Given int a[4] = {10, 20, 30, 40}; what is a[a[0] / 10]?", "o": ["10", "20", "30", "40"], "a": 1, "e": "a[0] / 10 is 1, so the expression is a[1], which is 20."},
+    {"c": "arrays", "d": 2, "q": "What happens when a program reads a[5] for int a[5];?", "o": ["It returns 0", "The compiler always rejects it", "Undefined behaviour", "It wraps around to a[0]"], "a": 2, "e": "C does not bounds-check array accesses. Reading past the end is undefined behaviour."},
+
+    {"c": "pointers", "d": 2, "q": "After int x = 5; int *p = &x; *p = 9; what is x?", "o": ["5", "9", "The address of x", "Undefined"], "a": 1, "e": "p holds the address of x, so assigning through *p changes x itself."},
+    {"c": "pointers", "d": 3, "q": "int a[3] = {1,2,3}; int *p = a; p++; What does p now point to?", "o": ["a[0]", "a[1]", "a[2]", "One byte past a[0]"], "a": 1, "e": "Pointer arithmetic moves in units of the pointed-to type, so p++ advances by sizeof(int) to a[1]."},
+    {"c": "pointers", "d": 2, "q": "What is wrong with: int *p; *p = 10;", "o": ["Nothing, p defaults to NULL", "p is uninitialised, so dereferencing it is undefined behaviour", "10 is too large for an int pointer", "The * operator cannot be used on the left of ="], "a": 1, "e": "p holds an indeterminate address. Writing through it is undefined behaviour; point it at valid memory first."},
+
+    {"c": "recursion", "d": 1, "q": "What must every terminating recursive function have?", "o": ["A global variable", "A base case that stops further recursive calls", "Exactly one parameter", "A loop"], "a": 1, "e": "Without a reachable base case the function keeps calling itself and never terminates."},
+    {"c": "recursion", "d": 2, "q": "int f(int n) { if (n <= 1) return 1; return n * f(n - 1); }  What does f(4) return?", "o": ["10", "16", "24", "4"], "a": 2, "e": "f(4) = 4 * f(3) = 4 * 3 * f(2) = 4 * 3 * 2 * f(1) = 24."},
+    {"c": "recursion", "d": 2, "q": "What typically happens if a recursive function never reaches its base case?", "o": ["It returns 0", "The call stack grows until it overflows", "The compiler removes the recursion", "It becomes a loop"], "a": 1, "e": "Each call adds a stack frame. Unbounded recursion exhausts the stack."},
+
+    {"c": "linked-lists", "d": 1, "q": "What does a node of a singly linked list contain?", "o": ["Only data", "Data and a pointer to the next node", "Data and an array index", "Only a pointer to the previous node"], "a": 1, "e": "A singly linked node stores its data and a link to the next node."},
+    {"c": "linked-lists", "d": 2, "q": "To insert node n at the head of a list whose first node is pointed to by head, which order is correct?", "o": ["head = n; n->next = head;", "n->next = head; head = n;", "head->next = n; head = n;", "n->next = NULL; head = n;"], "a": 1, "e": "Link n to the old first node before moving head. Doing it the other way round makes n->next point to n itself and loses the list."},
+    {"c": "linked-lists", "d": 2, "q": "What is the time to reach the k-th element of a singly linked list starting from the head?", "o": ["O(1)", "O(k)", "O(log k)", "O(k^2)"], "a": 1, "e": "There is no direct indexing; you must follow k links from the head."},
+
+    {"c": "stacks", "d": 1, "q": "Which removal order does a stack follow?", "o": ["First in, first out", "Last in, first out", "Smallest first", "Random"], "a": 1, "e": "A stack is LIFO: the most recently pushed element is popped first."},
+    {"c": "stacks", "d": 2, "q": "Push 1, 2, 3; pop once; push 4; pop twice. Which value is returned by the final pop?", "o": ["1", "2", "3", "4"], "a": 1, "e": "Pops return 3, then 4, then 2. The final pop returns 2."},
+    {"c": "stacks", "d": 2, "q": "Which task is naturally solved with a stack?", "o": ["Round-robin scheduling", "Checking balanced parentheses", "Level-order tree traversal", "Printing documents in arrival order"], "a": 1, "e": "Opening brackets are pushed and matched against closing brackets in reverse order, which is LIFO behaviour."},
+
+    {"c": "queues", "d": 1, "q": "Which removal order does a queue follow?", "o": ["Last in, first out", "First in, first out", "Largest first", "Alphabetical"], "a": 1, "e": "A queue is FIFO: the earliest enqueued element is dequeued first."},
+    {"c": "queues", "d": 2, "q": "Enqueue A, B, C; dequeue; enqueue D; dequeue. Which element is now at the front?", "o": ["A", "B", "C", "D"], "a": 2, "e": "After the two dequeues A and B are gone. The queue holds C, D with C at the front."},
+    {"c": "queues", "d": 3, "q": "Why is an array-based queue often made circular?", "o": ["To make it faster than a linked list in every case", "To reuse freed slots at the front without shifting elements", "To store more than the array size", "To avoid using indices"], "a": 1, "e": "Wrapping indices around lets the queue reuse space left by dequeued elements."},
+
+    {"c": "trees", "d": 2, "q": "A tree has n nodes. How many edges does it have?", "o": ["n", "n + 1", "n - 1", "2n"], "a": 2, "e": "Every node except the root has exactly one parent edge, giving n - 1 edges."},
+    {"c": "trees", "d": 1, "q": "What is a node with no children called?", "o": ["Root", "Leaf", "Sibling", "Ancestor"], "a": 1, "e": "A node without children is a leaf."},
+    {"c": "trees", "d": 2, "q": "Counting height in edges, what is the height of a tree that consists only of its root?", "o": ["0", "1", "2", "Undefined"], "a": 0, "e": "Counting edges on the longest root-to-leaf path, a single node has no edges, so its height is 0."},
+
+    {"c": "binary-trees", "d": 2, "q": "With the root at level 0, what is the maximum number of nodes at level L of a binary tree?", "o": ["L", "2L", "2^L", "L^2"], "a": 2, "e": "Each node has at most two children, so the capacity doubles with every level: 2^L."},
+    {"c": "binary-trees", "d": 1, "q": "In which order does an inorder traversal visit nodes?", "o": ["Root, left, right", "Left, root, right", "Left, right, root", "Right, root, left"], "a": 1, "e": "Inorder visits the left subtree, then the node, then the right subtree."},
+    {"c": "binary-trees", "d": 3, "q": "Node 1 has left child 2 and right child 3. Node 2 has a left child 4 and no right child. What is the postorder traversal?", "o": ["1 2 4 3", "4 2 3 1", "4 3 2 1", "2 4 3 1"], "a": 1, "e": "Postorder visits left subtree (4, 2), then right subtree (3), then the root (1): 4 2 3 1."},
+
+    {"c": "bst", "d": 1, "q": "What property defines a binary search tree?", "o": ["Every node has two children", "Keys in the left subtree are smaller and keys in the right subtree are larger than the node's key", "All leaves are at the same depth", "The root holds the largest key"], "a": 1, "e": "The ordering invariant is what allows searching by comparison."},
+    {"c": "bst", "d": 2, "q": "An inorder traversal of a BST visits the keys in what order?", "o": ["Insertion order", "Ascending sorted order", "Descending sorted order", "Level by level"], "a": 1, "e": "Left subtree < node < right subtree, so inorder yields ascending order."},
+    {"c": "bst", "d": 3, "q": "Keys are inserted into an empty BST in already-sorted order. What is the worst-case search time afterwards?", "o": ["O(1)", "O(log n)", "O(n)", "O(n log n)"], "a": 2, "e": "Sorted insertion creates a chain, so a search may visit every node."},
+
+    {"c": "avl-trees", "d": 3, "q": "Which balance factors are permitted for every node of an AVL tree?", "o": ["Any value", "-1, 0 or 1", "0 only", "0 or 2"], "a": 1, "e": "An AVL tree keeps the height difference between the left and right subtrees within one."},
+    {"c": "avl-trees", "d": 3, "q": "Keys 10, 20, 30 are inserted in that order into an empty AVL tree. Which rebalancing is needed?", "o": ["Right rotation", "Left rotation", "Left-right double rotation", "No rotation"], "a": 1, "e": "The right-right imbalance at node 10 is fixed with a single left rotation, making 20 the root."},
+    {"c": "avl-trees", "d": 2, "q": "What worst-case height does an AVL tree with n nodes guarantee?", "o": ["O(n)", "O(log n)", "O(sqrt n)", "O(1)"], "a": 1, "e": "The balance rule bounds the height by a constant multiple of log n."},
+
+    {"c": "heaps", "d": 1, "q": "In a max-heap, where is the largest element?", "o": ["At the root", "At a leaf", "At the last array position", "It depends on insertion order"], "a": 0, "e": "The heap property puts a maximum at the root."},
+    {"c": "heaps", "d": 2, "q": "In a 0-indexed array representation of a binary heap, where are the children of index i?", "o": ["i + 1 and i + 2", "2i and 2i + 1", "2i + 1 and 2i + 2", "i / 2 and i / 2 + 1"], "a": 2, "e": "For 0-indexed arrays the left child is 2i + 1 and the right child is 2i + 2."},
+    {"c": "heaps", "d": 2, "q": "What is the time to insert one element into a binary heap of n elements?", "o": ["O(1) always", "O(log n)", "O(n)", "O(n log n)"], "a": 1, "e": "The new element is sifted up along a path no longer than the tree height, which is O(log n)."},
+
+    {"c": "graphs", "d": 2, "q": "Which data structure does breadth-first search use to hold the frontier?", "o": ["Stack", "Queue", "Heap", "Hash table"], "a": 1, "e": "BFS explores vertices in order of discovery, which is FIFO behaviour."},
+    {"c": "graphs", "d": 2, "q": "How much space does an adjacency matrix use for a graph with V vertices?", "o": ["O(V)", "O(V + E)", "O(V^2)", "O(E^2)"], "a": 2, "e": "The matrix has one cell for every ordered pair of vertices."},
+    {"c": "graphs", "d": 3, "q": "Depth-first search is naturally implemented with which structure (explicit or via recursion)?", "o": ["Queue", "Stack", "Priority queue", "Array of counters"], "a": 1, "e": "DFS goes as deep as possible and backtracks, which is LIFO behaviour, e.g. the recursion call stack."},
+
+    {"c": "hashing", "d": 1, "q": "What is a hash collision?", "o": ["A hash function that returns no value", "Two different keys mapping to the same table index", "A full hash table", "A deleted key"], "a": 1, "e": "Collisions occur when distinct keys produce the same index."},
+    {"c": "hashing", "d": 2, "q": "With a good hash function, chaining, and a constant load factor, what is the average lookup time?", "o": ["O(1)", "O(log n)", "O(n)", "O(n^2)"], "a": 0, "e": "Chains stay short on average, so lookup takes constant expected time."},
+    {"c": "hashing", "d": 2, "q": "In separate chaining, what does each bucket hold?", "o": ["A single key only", "A list of the entries that hash to it", "The table's size", "A sorted copy of the table"], "a": 1, "e": "Each bucket stores a linked list (or similar) of all entries sharing that index."},
+
+    {"c": "b-trees", "d": 3, "q": "Why are B-trees commonly used in databases and file systems?", "o": ["They use less memory than arrays", "Wide nodes keep the tree shallow, reducing disk accesses", "They never need balancing", "They store keys unsorted"], "a": 1, "e": "Many keys per node means fewer levels, so fewer expensive disk reads."},
+    {"c": "b-trees", "d": 3, "q": "In a B-tree, at what depth are all the leaves?", "o": ["Different depths", "The same depth", "Depth 1 only", "Depth equal to the key count"], "a": 1, "e": "B-trees stay perfectly balanced: every leaf is at the same depth."},
+    {"c": "b-trees", "d": 3, "q": "An internal B-tree node holds k keys. How many children does it have?", "o": ["k - 1", "k", "k + 1", "2k"], "a": 2, "e": "The k keys split the key range into k + 1 intervals, one child per interval."}
+  ]
+}

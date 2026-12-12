@@ -1,0 +1,59 @@
+-- Manual RLS/grading checks. Run against a scratch database (NOT production):
+-- needs two rows in auth.users (see header of rls_setup note in README) and the migration + seed applied.
+-- Verified locally on Postgres 16 with a stub auth schema; expected results are in the \echo labels.
+\set ON_ERROR_STOP off
+insert into auth.users values ('aaaaaaaa-0000-0000-0000-000000000001', '{"full_name":"Asha"}'), ('bbbbbbbb-0000-0000-0000-000000000002', '{}');
+\echo '--- profiles auto-created:'
+select count(*) from public.profiles;
+
+set role authenticated;
+select set_config('request.jwt.claim.sub','aaaaaaaa-0000-0000-0000-000000000001',false);
+
+\echo '--- A: sees only own profile (expect 1):'
+select count(*) from public.profiles;
+\echo '--- A: cannot read answer key from questions (expect permission denied):'
+select correct_index from public.questions limit 1;
+\echo '--- A: questions_public works and has no answer column:'
+select count(*), bool_and(options is not null) from public.questions_public;
+\echo '--- A: cannot promote self to admin (expect permission denied):'
+update public.profiles set role = 'admin' where id = 'aaaaaaaa-0000-0000-0000-000000000001';
+\echo '--- A: cannot write mastery directly (expect permission denied):'
+insert into public.mastery_records (user_id, concept_id, mastery, status) select 'aaaaaaaa-0000-0000-0000-000000000001', id, 1, 'mastered' from public.concepts limit 1;
+\echo '--- A: cannot edit curriculum (expect permission denied):'
+update public.concepts set name = 'hacked';
+
+\echo '--- A: start session on AVL Trees'
+
+\set ON_ERROR_STOP off
+delete from public.diagnostic_sessions;
+delete from public.mastery_records;
+select id as cid from public.concepts where slug='avl-trees' \gset
+select id as pid from public.concepts where slug='pointers' \gset
+select id as qid, correct_index as ci from public.questions where concept_id=:'cid' order by difficulty limit 1 \gset
+select difficulty as qd from public.questions where id=:'qid' \gset
+\echo '--- first AVL question difficulty:' :qd
+
+set role authenticated;
+select set_config('request.jwt.claim.sub','aaaaaaaa-0000-0000-0000-000000000001',false) \gset
+select public.start_session(:'cid') as sid \gset
+\echo '--- correct answer:'
+select is_correct, duplicate from public.submit_answer(:'sid', :'qid', :ci);
+\echo '--- duplicate with a different option (expect duplicate=t, still is_correct=t):'
+select is_correct, duplicate from public.submit_answer(:'sid', :'qid', 0);
+select count(*) as answers_stored from public.diagnostic_answers;
+\echo '--- invalid option index (expect error):'
+select * from public.submit_answer(:'sid', :'qid', 7);
+\echo '--- mastery for one correct answer at that difficulty:'
+select public.record_concept_mastery(:'sid', :'cid');
+select mastery, status from public.mastery_records;
+\echo '--- root cause supported by evidence? pointers not measured -> expect error:'
+select public.complete_session(:'sid', array[:'pid'::uuid]);
+select public.complete_session(:'sid', '{}');
+\echo '--- answer after completion (expect error):'
+select * from public.submit_answer(:'sid', :'qid', :ci);
+
+select set_config('request.jwt.claim.sub','bbbbbbbb-0000-0000-0000-000000000002',false) \gset
+\echo '--- B submitting to As session (expect session not found):'
+select * from public.submit_answer(:'sid', :'qid', 0);
+\echo '--- B start_session on unknown concept (expect error):'
+select public.start_session('00000000-0000-0000-0000-000000000000');

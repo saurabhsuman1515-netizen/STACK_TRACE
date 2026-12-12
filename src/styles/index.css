@@ -1,0 +1,98 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg: #f8fafc;
+  --fg: #101827;
+  --muted: #64748b;
+  --card: rgba(248, 250, 252, 0.72);
+  --card-solid: #ffffff;
+  --border: rgba(148, 163, 184, 0.28);
+  --glass-border: rgba(255, 255, 255, 0.55);
+  --brand: #2c99d6;
+  --alert: #eb2f33;
+  --mastered: #16a34a;
+  --shaky: #f59e0b;
+  --grey: #94a3b8;
+  --learning: #2c99d6;
+}
+
+:root[data-theme="dark"] {
+  --bg: #101827;
+  --fg: #e6edf6;
+  --muted: #94a3b8;
+  --card: rgba(23, 36, 56, 0.72);
+  --card-solid: #172438;
+  --border: rgba(148, 163, 184, 0.18);
+  --glass-border: rgba(148, 163, 184, 0.16);
+  --grey: #64748b;
+}
+
+@layer base {
+  html { color-scheme: light; }
+  html[data-theme="dark"] { color-scheme: dark; }
+  body {
+    @apply font-sans antialiased;
+    background: var(--bg);
+    color: var(--fg);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+  h1, h2, h3 { @apply font-display tracking-tight; }
+  :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 6px; }
+  ::selection { background: rgba(44, 153, 214, 0.28); }
+}
+
+@layer components {
+  .text-muted-fg { color: var(--muted); }
+  .glass {
+    background: var(--card);
+    backdrop-filter: blur(14px) saturate(140%);
+    -webkit-backdrop-filter: blur(14px) saturate(140%);
+    border: 1px solid var(--glass-border);
+    box-shadow: 0 8px 32px rgba(16, 24, 39, 0.08);
+  }
+  .card-solid { background: var(--card-solid); border: 1px solid var(--border); }
+  .hairline { border-color: var(--border); }
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition
+      disabled:cursor-not-allowed disabled:opacity-50 min-h-[44px];
+  }
+  .btn-primary { @apply btn bg-brand text-white shadow-lift hover:bg-brand-600 active:scale-[0.98]; }
+  .btn-ghost { @apply btn hover:bg-slate-500/10; }
+  .btn-outline { @apply btn border hairline hover:bg-slate-500/10; }
+  .btn-danger { @apply btn bg-alert text-white hover:bg-alert-600; }
+  .input {
+    @apply w-full rounded-xl border bg-transparent px-3.5 py-2.5 text-sm outline-none transition min-h-[44px]
+      focus:border-brand focus:ring-2 focus:ring-brand/30;
+    border-color: var(--border);
+  }
+  .label-mono { @apply font-mono text-[11px] uppercase tracking-wider; color: var(--muted); }
+  .grid-bg {
+    background-image:
+      linear-gradient(to right, rgba(148, 163, 184, 0.12) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(148, 163, 184, 0.12) 1px, transparent 1px);
+    background-size: 36px 36px;
+    mask-image: radial-gradient(ellipse at 50% 30%, black 30%, transparent 75%);
+    -webkit-mask-image: radial-gradient(ellipse at 50% 30%, black 30%, transparent 75%);
+  }
+}
+
+.skeleton {
+  background: linear-gradient(90deg, rgba(148,163,184,.16) 25%, rgba(148,163,184,.3) 37%, rgba(148,163,184,.16) 63%);
+  background-size: 400% 100%;
+  animation: shimmer 1.4s ease infinite;
+  border-radius: 0.75rem;
+}
+@keyframes shimmer { 0% { background-position: 100% 50%; } 100% { background-position: 0 50%; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}
+
+/* React Flow tweaks */
+.react-flow__attribution { display: none; }
+.react-flow__controls { box-shadow: none !important; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+.react-flow__controls-button { background: var(--card-solid); color: var(--fg); border-bottom: 1px solid var(--border); width: 32px; height: 32px; }
+.react-flow__minimap { background: var(--card-solid); border: 1px solid var(--border); border-radius: 12px; }

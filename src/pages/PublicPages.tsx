@@ -1,0 +1,171 @@
+import { lazy, Suspense, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import { motion } from "framer-motion";
+import { ArrowRight, BarChart3, GitBranch, Map as MapIcon, Route, Search, Target } from "lucide-react";
+import curriculumJson from "../../data/curriculum.json";
+import { indexCurriculum } from "@/lib/curriculum";
+import type { Concept } from "@/lib/data/types";
+import { GraphLegend, type NodeState } from "@/components/graph/KnowledgeGraph";
+import { Skeleton } from "@/components/ui/primitives";
+
+const KnowledgeGraph = lazy(() => import("@/components/graph/KnowledgeGraph").then((m) => ({ default: m.KnowledgeGraph })));
+import { GlassCard } from "@/components/ui/primitives";
+
+/** Public, static curriculum for marketing previews. Contains no student data. */
+const previewIdx = indexCurriculum({
+  subjects: [],
+  concepts: curriculumJson.concepts.map((c): Concept => ({
+    id: c.slug, subjectId: "ds", slug: c.slug, name: c.name, description: c.description, semester: c.semester, difficulty: c.difficulty,
+    objectives: c.objectives, prerequisites: c.prerequisites, resources: [],
+  })),
+});
+
+// Illustrative states for the AVL Trees example described in the product brief.
+const DEMO_STATES: Record<string, NodeState> = {
+  "c-basics": "mastered", "variables-types": "mastered", functions: "mastered", recursion: "shaky",
+  pointers: "gap", "linked-lists": "gap", trees: "gap", "binary-trees": "unassessed", bst: "unassessed", "avl-trees": "gap",
+};
+const DEMO_PATH = new Set(["pointers", "linked-lists", "trees", "binary-trees", "bst", "avl-trees"]);
+
+function GraphPreview({ height }: { height: string }) {
+  const [sel, setSel] = useState<string | null>("avl-trees");
+  const visible = useMemo(() => new Set(Object.keys(DEMO_STATES)), []);
+  const states = useMemo(() => new Map(Object.entries(DEMO_STATES)) as Map<string, NodeState>, []);
+  const none = useMemo(() => new Map<string, number>(), []);
+  return (
+    <div>
+      <Suspense fallback={<Skeleton className="w-full" />}>
+        <KnowledgeGraph idx={previewIdx} visibleIds={visible} states={states} mastery={none} pathIds={DEMO_PATH} selectedId={sel} onSelect={setSel} height={height} minimap={false} />
+      </Suspense>
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2"><GraphLegend /><span className="font-mono text-[11px] text-muted-fg">Illustrative example, not real student data</span></div>
+    </div>
+  );
+}
+
+const steps = [
+  { icon: Target, title: "Identify your struggle", text: "Pick the concept that feels hard, like AVL Trees." },
+  { icon: GitBranch, title: "Diagnose prerequisites", text: "Short quizzes walk backwards through what it depends on." },
+  { icon: Search, title: "Find the root cause", text: "Branches you pass stop expanding. Weak ones keep going." },
+  { icon: Route, title: "Generate your path", text: "A minimal, ordered list: prerequisites first." },
+  { icon: BarChart3, title: "Track your mastery", text: "Every result updates your knowledge map." },
+];
+
+export function LandingPage() {
+  return (
+    <main>
+      <section className="relative overflow-hidden">
+        <div className="grid-bg pointer-events-none absolute inset-0" aria-hidden />
+        <div className="relative mx-auto max-w-6xl px-4 pb-12 pt-16 text-center sm:pt-24">
+          <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="label-mono">Debug your knowledge, not your confidence.</motion.p>
+          <motion.h1 initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="mx-auto mt-4 max-w-3xl text-4xl font-bold leading-tight sm:text-6xl">
+            You're not bad at coding. You're missing a <span className="text-alert">prerequisite</span>.
+          </motion.h1>
+          <p className="mx-auto mt-5 max-w-2xl text-lg text-muted-fg">Trace your learning difficulties back to their actual root cause. Discover what you missed, fix the foundation, and master what comes next.</p>
+          <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
+            <Link to="/register" className="btn-primary">Start Diagnosing <ArrowRight className="h-4 w-4" /></Link>
+            <button className="btn-outline" onClick={() => document.getElementById("how-it-works")?.scrollIntoView({ behavior: "smooth" })}>Explore How It Works</button>
+          </div>
+        </div>
+        <div className="relative mx-auto max-w-5xl px-4"><GlassCard className="!p-3"><GraphPreview height="clamp(230px, 32vh, 310px)" /></GlassCard></div>
+      </section>
+
+      <section className="mx-auto mt-24 grid max-w-6xl gap-6 px-4 md:grid-cols-2">
+        <GlassCard><p className="label-mono text-alert">The problem</p><h2 className="mt-2 text-2xl font-bold">You keep studying the symptom.</h2><p className="mt-3 text-muted-fg">"I understand the lecture but can't implement it." "I passed the earlier subject but something is still missing." Most platforms hand you more content on the topic you're stuck on, even when the real gap is two levels down.</p></GlassCard>
+        <GlassCard><p className="label-mono text-brand">The StackTrace approach</p><h2 className="mt-2 text-2xl font-bold">Treat knowledge as a dependency graph.</h2><p className="mt-3 text-muted-fg">Every concept has prerequisites. StackTrace traverses them backwards, checks each with a short quiz, and reports the deepest weak foundation as the most likely root cause, with an explanation.</p></GlassCard>
+      </section>
+
+      <section id="how-it-works" className="mx-auto mt-24 max-w-6xl scroll-mt-24 px-4">
+        <p className="label-mono text-center">How it works</p>
+        <h2 className="mt-2 text-center text-3xl font-bold">Five steps from confusion to clarity</h2>
+        <ol className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+          {steps.map((s, i) => (
+            <li key={s.title}><GlassCard className="h-full !p-5"><span className="font-mono text-xs text-brand">0{i + 1}</span><s.icon className="mt-3 h-6 w-6 text-brand" aria-hidden /><h3 className="mt-3 font-semibold">{s.title}</h3><p className="mt-1 text-sm text-muted-fg">{s.text}</p></GlassCard></li>
+          ))}
+        </ol>
+      </section>
+
+      <section className="mx-auto mt-24 max-w-6xl px-4">
+        <div className="grid items-center gap-8 md:grid-cols-2">
+          <div>
+            <p className="label-mono">Knowledge heatmap</p>
+            <h2 className="mt-2 text-3xl font-bold">See your whole curriculum at a glance.</h2>
+            <p className="mt-3 text-muted-fg">Green for mastered, amber for shaky, red for gaps, grey for not yet assessed. Zoom, pan, search, and filter by semester. Tap any concept to see its prerequisites.</p>
+            <Link to="/register" className="btn-primary mt-6">Build my map <MapIcon className="h-4 w-4" /></Link>
+          </div>
+          <GlassCard className="!p-5">
+            <div className="grid grid-cols-4 gap-2" role="img" aria-label="Sample heatmap of concepts coloured by mastery state">
+              {previewIdx.curriculum.concepts.map((c) => {
+                const st = DEMO_STATES[c.slug] ?? "unassessed";
+                const bg = { mastered: "bg-mastered", shaky: "bg-shaky", gap: "bg-alert", unassessed: "bg-slate-400/60", learning: "bg-brand" }[st];
+                return <div key={c.id} className={`${bg} flex aspect-square items-end rounded-xl p-1.5 text-[10px] font-semibold leading-tight text-white`}>{c.name}</div>;
+              })}
+            </div>
+            <p className="mt-3 font-mono text-[11px] text-muted-fg">Illustrative demo data</p>
+          </GlassCard>
+        </div>
+      </section>
+
+      <section className="mx-auto mt-24 max-w-6xl px-4">
+        <div className="grid gap-4 sm:grid-cols-3">
+          {[["17", "concepts in the starter Data Structures curriculum"], ["51", "original diagnostic questions with explanations"], ["0.7", "default mastery threshold, configurable"]].map(([n, l]) => (
+            <GlassCard key={l} className="text-center"><p className="font-display text-4xl font-bold text-brand">{n}</p><p className="mt-1 text-sm text-muted-fg">{l}</p></GlassCard>
+          ))}
+        </div>
+        <p className="mt-2 text-center text-xs text-muted-fg">Figures describe the current MVP content, not student outcomes.</p>
+      </section>
+
+      <section className="mx-auto mt-24 max-w-3xl px-4 text-center">
+        <GlassCard className="!p-10">
+          <h2 className="text-3xl font-bold">Find your missing prerequisite.</h2>
+          <p className="mt-2 text-muted-fg">It takes a few minutes to run your first StackTrace.</p>
+          <Link to="/register" className="btn-primary mt-6">Get started free <ArrowRight className="h-4 w-4" /></Link>
+        </GlassCard>
+      </section>
+    </main>
+  );
+}
+
+export function FeaturesPage() {
+  const features = [
+    ["Backward diagnostic engine", "Breadth-first traversal of the prerequisite DAG with visited tracking, cycle detection and a configurable mastery threshold."],
+    ["Root-cause report", "The deepest weak prerequisite, the full dependency chain, and a plain-language explanation. Always worded as an estimate."],
+    ["Personalised learning path", "A minimal path sorted with Kahn's algorithm so prerequisites always come first, with objectives, resources and progress tracking."],
+    ["Knowledge heatmap", "An interactive curriculum graph with zoom, pan, search and semester filters, usable on phones."],
+    ["Server-graded answers", "Correct answers never reach your browser before you submit, and mastery is computed in the database, not trusted from the client."],
+    ["History and analytics", "Mastery progression, weekly activity, subject progress and gap reduction, built only from your saved records."],
+    ["Installable PWA", "Add it to your home screen. The app shell loads fast and shows an offline page; diagnostics need a connection."],
+    ["Light and dark themes", "A clean light design by default, with a dark option."],
+  ];
+  return (
+    <main className="mx-auto max-w-6xl px-4 pt-16">
+      <p className="label-mono">Features</p><h1 className="mt-2 text-4xl font-bold">Built to find root causes</h1>
+      <div className="mt-10 grid gap-4 sm:grid-cols-2">{features.map(([t, d]) => <GlassCard key={t}><h2 className="text-lg font-semibold">{t}</h2><p className="mt-1 text-sm text-muted-fg">{d}</p></GlassCard>)}</div>
+      <Link to="/register" className="btn-primary mt-10">Start Diagnosing</Link>
+    </main>
+  );
+}
+
+export function AboutPage() {
+  return (
+    <main className="mx-auto max-w-3xl px-4 pt-16">
+      <p className="label-mono">About</p><h1 className="mt-2 text-4xl font-bold">A debugger for human understanding</h1>
+      <div className="mt-6 space-y-4 text-muted-fg">
+        <p>Computer Science is cumulative. A student who struggles with AVL Trees may really be missing Pointers, two or three prerequisites down. StackTrace models the curriculum as a directed acyclic graph and investigates that chain instead of recommending more material on the symptom.</p>
+        <p>The first release covers Data Structures for CSE. The prerequisite graph is manually curated and the questions are original. It is a starting point, not a claim to cover a full B.Tech syllabus.</p>
+      </div>
+      <GlassCard className="mt-8">
+        <h2 className="text-lg font-semibold">Honest limitations</h2>
+        <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-muted-fg">
+          <li>A short quiz cannot prove complete understanding; results are evidence-based estimates.</li>
+          <li>Diagnostic accuracy depends on question quality and coverage.</li>
+          <li>A root cause is a likely explanation, never a guaranteed causal fact.</li>
+          <li>Mastery uses a simple rule-based threshold. Bayesian Knowledge Tracing is future work.</li>
+        </ul>
+      </GlassCard>
+    </main>
+  );
+}
+
+export function NotFoundPage() {
+  return <main className="grid min-h-[60vh] place-items-center p-6 text-center"><div><p className="label-mono">404</p><h1 className="mt-2 text-3xl font-bold">Stack trace not found</h1><p className="mt-1 text-muted-fg">That page doesn't exist.</p><Link to="/" className="btn-primary mt-5">Go home</Link></div></main>;
+}

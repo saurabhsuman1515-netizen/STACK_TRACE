@@ -1,0 +1,212 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowRight, X } from "lucide-react";
+import { repo, type AnswerResult, type PublicQuestion } from "@/lib/data";
+import { ancestorsOf } from "@/lib/graph/dag";
+import {
+  buildResult, createSession, currentQuestion, recordAnswer, type DiagnosisResult, type QuestionBank, type SessionState,
+} from "@/lib/diagnostic/engine";
+import { useCurriculum } from "@/hooks/useData";
+import { useToast } from "@/context/ToastContext";
+import { Dialog, ErrorState, GlassCard, PageSkeleton, ProgressBar } from "@/components/ui/primitives";
+import { QuestionCard } from "@/components/diagnostic/QuestionCard";
+import { RootCauseReveal } from "@/components/diagnostic/RootCauseReveal";
+import type { CurriculumIndex } from "@/lib/curriculum";
+
+export default function DiagnoseSessionPage() {
+  const { sessionId = "" } = useParams();
+  const { idx, isLoading: curLoading, error: curError } = useCurriculum();
+  const sessionQ = useQuery({ queryKey: ["session", sessionId], queryFn: () => repo.getSession(sessionId), enabled: !!sessionId });
+
+  if (curLoading || sessionQ.isLoading) return <PageSkeleton />;
+  if (curError || !idx) return <ErrorState message="The curriculum couldn't be loaded. Check your connection and try again." />;
+  if (sessionQ.error) return <ErrorState message="This session couldn't be loaded." onRetry={() => sessionQ.refetch()} />;
+  const session = sessionQ.data;
+  if (!session) return <ErrorState message="Session not found. It may belong to a different account." />;
+
+  if (session.status === "completed") return <CompletedView idx={idx} sessionId={session.id} result={session.summary.result} />;
+  if (session.status === "abandoned") return <ErrorState message="This diagnosis was abandoned. Start a new one from the Diagnose page." />;
+  return <Runner idx={idx} sessionId={session.id} targetId={session.targetConceptId} threshold={session.threshold} qpc={session.questionsPerConcept} />;
+}
+
+function CompletedView({ idx, sessionId, result }: { idx: CurriculumIndex; sessionId: string; result?: DiagnosisResult }) {
+  const paths = useQuery({ queryKey: ["paths-for-session", sessionId], queryFn: () => repo.listLearningPaths() });
+  if (!result) return <ErrorState message="This session has no saved report." />;
+  const path = paths.data?.find((p) => p.sessionId === sessionId);
+  return <RootCauseReveal idx={idx} result={result} pathId={path?.id} />;
+}
+
+interface RunnerProps { idx: CurriculumIndex; sessionId: string; targetId: string; threshold: number; qpc: number }
+
+function Runner({ idx, sessionId, targetId, threshold, qpc }: RunnerProps) {
+  const navigate = useNavigate();
+  const toast = useToast();
+  const qc = useQueryClient();
+
+  // Questions for the target and every transitive prerequisite, fetched once.
+  const conceptIds = useMemo(() => [targetId, ...ancestorsOf(idx.graph, targetId)], [idx, targetId]);
+  const bankQ = useQuery({ queryKey: ["bank", targetId], queryFn: () => repo.getQuestions(conceptIds), staleTime: 5 * 60_000 });
+  const savedQ = useQuery({ queryKey: ["session-answers", sessionId], queryFn: () => repo.getSessionAnswers(sessionId), staleTime: 0, gcTime: 0 });
+
+  const questionById = useMemo(() => new Map<string, PublicQuestion>((bankQ.data ?? []).map((q) => [q.id, q])), [bankQ.data]);
+  const bank = useMemo<QuestionBank>(() => {
+    const b: QuestionBank = {};
+    for (const q of bankQ.data ?? []) (b[q.conceptId] ??= []).push({ id: q.id, conceptId: q.conceptId, difficulty: q.difficulty });
+    return b;
+  }, [bankQ.data]);
+
+  const [state, setState] = useState<SessionState | null>(null);
+  const [selected, setSelected] = useState<number | null>(null);
+  const [feedback, setFeedback] = useState<AnswerResult | null>(null);
+  const [pending, setPending] = useState<SessionState | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [finishing, setFinishing] = useState(false);
+  const [finishError, setFinishError] = useState<string | null>(null);
+  const [exitOpen, setExitOpen] = useState(false);
+  const [report, setReport] = useState<{ result: DiagnosisResult; pathId: string | null } | null>(null);
+  const initialised = useRef(false);
+  const finishStarted = useRef(false);
+
+  // Build (or rebuild, when resuming) engine state from the saved answers. Replay is deterministic.
+  useEffect(() => {
+    if (initialised.current || !bankQ.data || !savedQ.data) return;
+    initialised.current = true;
+    let s = createSession(idx.graph, targetId, bank, { masteryThreshold: threshold, questionsPerConcept: qpc });
+    for (const a of savedQ.data) s = recordAnswer(idx.graph, s, bank, a.questionId, a.isCorrect);
+    setState(s);
+  }, [bankQ.data, savedQ.data, idx, targetId, bank, threshold, qpc]);
+
+  const finish = useCallback(async (final: SessionState) => {
+    setFinishing(true);
+    setFinishError(null);
+    try {
+      // Make sure every assessed concept has its server-computed mastery stored (idempotent).
+      for (const conceptId of Object.keys(final.assessed)) await repo.recordConceptMastery(sessionId, conceptId);
+      const result = buildResult(idx.graph, final);
+      let pathId: string | null = null;
+      if (result.learningPath.length > 0) pathId = await repo.createLearningPath(sessionId, targetId, result.learningPath);
+      await repo.completeSession(sessionId, result.rootCauses, { result });
+      setReport({ result, pathId });
+      await Promise.all(["mastery", "mastery-history", "answers", "sessions", "paths"].map((k) => qc.invalidateQueries({ queryKey: [k] })));
+      qc.invalidateQueries({ queryKey: ["session", sessionId] });
+    } catch (e) {
+      finishStarted.current = false;
+      setFinishError((e as Error).message || "Couldn't save your results.");
+    } finally {
+      setFinishing(false);
+    }
+  }, [idx, qc, sessionId, targetId]);
+
+  useEffect(() => {
+    if (state?.finished && !finishStarted.current) {
+      finishStarted.current = true;
+      void finish(state);
+    }
+  }, [state, finish]);
+
+  const question = state ? currentQuestion(state) : null;
+  const pubQuestion = question ? questionById.get(question.id) : undefined;
+  const concept = state?.currentConceptId ? idx.byId.get(state.currentConceptId) : undefined;
+  const inConceptIdx = state && question ? state.currentQuestions.findIndex((q) => q.id === question.id) : 0;
+
+  async function submit() {
+    if (!state || !question || selected === null || busy) return;
+    setBusy(true);
+    try {
+      const res = await repo.submitAnswer(sessionId, question.id, selected);
+      const next = recordAnswer(idx.graph, state, bank, question.id, res.isCorrect);
+      // If this answer finished a concept, store its server-computed mastery now.
+      const justAssessed = Object.keys(next.assessed).find((id) => !(id in state.assessed));
+      if (justAssessed) await repo.recordConceptMastery(sessionId, justAssessed);
+      setFeedback(res);
+      setPending(next);
+    } catch (e) {
+      toast.show(`Couldn't submit that answer: ${(e as Error).message}. Check your connection and try again.`, "error");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function next() {
+    if (!pending) return;
+    setState(pending);
+    setPending(null);
+    setFeedback(null);
+    setSelected(null);
+  }
+
+  async function abandon() {
+    try { await repo.abandonSession(sessionId); } catch { /* leaving anyway */ }
+    await qc.invalidateQueries({ queryKey: ["sessions"] });
+    navigate("/diagnose");
+  }
+
+  if (report) return <RootCauseReveal idx={idx} result={report.result} pathId={report.pathId} />;
+  if (bankQ.error || savedQ.error) return <ErrorState message="Couldn't load the questions. Check your connection and try again." onRetry={() => { bankQ.refetch(); savedQ.refetch(); }} />;
+  if (!state) return <PageSkeleton />;
+
+  if (state.finished || finishing || finishError) {
+    return (
+      <GlassCard className="mx-auto max-w-lg text-center">
+        {finishError ? (
+          <>
+            <p className="font-semibold">We couldn't save your results.</p>
+            <p className="mt-1 text-sm text-muted-fg">{finishError}</p>
+            <button className="btn-primary mt-4" onClick={() => { finishStarted.current = true; void finish(state); }}>Try again</button>
+          </>
+        ) : (
+          <><p className="label-mono">Tracing prerequisites</p><p className="mt-2 text-lg font-semibold">Building your StackTrace…</p><div className="mt-4"><ProgressBar value={0.9} label="Saving results" /></div></>
+        )}
+      </GlassCard>
+    );
+  }
+
+  const target = idx.byId.get(targetId);
+  const assessedCount = Object.keys(state.assessed).length;
+  const remainingConcepts = state.queue.length;
+  const total = Math.max(1, state.currentQuestions.length);
+  const progress = (assessedCount + (inConceptIdx + (feedback ? 1 : 0)) / total) / Math.max(1, assessedCount + 1 + remainingConcepts);
+
+  if (!pubQuestion || !concept) return <ErrorState message="A question went missing from the bank. Please exit and start again." onRetry={() => navigate("/diagnose")} />;
+
+  return (
+    <div className="mx-auto max-w-2xl">
+      <div className="mb-4 flex items-start justify-between gap-3">
+        <div>
+          <p className="label-mono">Tracing back from {target?.name}</p>
+          <h1 className="mt-1 text-2xl font-bold">{concept.name}</h1>
+          <p className="mt-0.5 font-mono text-xs text-muted-fg">{idx.curriculum.subjects[0]?.name} · Semester {concept.semester}</p>
+        </div>
+        <button className="btn-ghost !px-2.5" aria-label="Exit diagnosis" onClick={() => setExitOpen(true)}><X className="h-5 w-5" /></button>
+      </div>
+
+      <div className="mb-1 flex items-center justify-between text-xs text-muted-fg">
+        <span>Question {inConceptIdx + 1} of {state.currentQuestions.length}</span>
+        <span>{assessedCount} concept{assessedCount === 1 ? "" : "s"} assessed</span>
+      </div>
+      <ProgressBar value={progress} label="Diagnosis progress" />
+
+      <GlassCard className="mt-5">
+        <QuestionCard question={pubQuestion} selected={selected} feedback={feedback} disabled={busy} onSelect={setSelected} />
+        <div className="mt-6 flex justify-end">
+          {!feedback ? (
+            <button className="btn-primary" disabled={selected === null || busy} onClick={submit}>{busy ? "Checking…" : "Submit answer"}</button>
+          ) : (
+            <button className="btn-primary" onClick={next} autoFocus>{pending?.finished ? "See my StackTrace" : "Next"} <ArrowRight className="h-4 w-4" /></button>
+          )}
+        </div>
+      </GlassCard>
+      <p className="mt-3 text-center text-xs text-muted-fg">Answers are checked on the server. Results are an estimate, not a verdict.</p>
+
+      <Dialog open={exitOpen} onClose={() => setExitOpen(false)} title="Leave this diagnosis?">
+        <p className="text-sm text-muted-fg">Your answers so far are saved. You can resume later from your history, or abandon this diagnosis.</p>
+        <div className="mt-5 flex flex-col gap-2 sm:flex-row-reverse">
+          <button className="btn-primary" onClick={() => setExitOpen(false)}>Keep going</button>
+          <button className="btn-outline" onClick={() => navigate("/dashboard")}>Leave and resume later</button>
+          <button className="btn-danger" onClick={abandon}>Abandon</button>
+        </div>
+      </Dialog>
+    </div>
+  );
+}

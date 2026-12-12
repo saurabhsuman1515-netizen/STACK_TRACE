@@ -1,0 +1,176 @@
+/**
+ * Local demo repository: used only when Supabase is not configured.
+ * Everything lives in this browser's localStorage and is graded in the browser,
+ * so it is NOT secure and NOT shared between devices. It exists so the app can be
+ * explored (and developed) before a Supabase project exists.
+ */
+import curriculumJson from "../../../data/curriculum.json";
+import { DEFAULT_CONFIG, estimateMastery, statusFor } from "../diagnostic/engine";
+import type {
+  AnswerResult, AnswerRow, Concept, Curriculum, LearningPath, MasteryHistoryRow, MasteryRecord, Profile,
+  ProfilePatch, PublicQuestion, Repository, SessionRow, SessionSummary,
+} from "./types";
+
+const KEY = "stacktrace-demo-v1";
+const SUBJECT_ID = curriculumJson.subject.slug;
+
+interface StoredAnswer extends AnswerRow { questionId: string; selected: number; difficulty: number }
+interface DemoDB {
+  profile: Profile | null;
+  sessions: SessionRow[];
+  answers: StoredAnswer[];
+  mastery: Record<string, MasteryRecord>;
+  history: MasteryHistoryRow[];
+  paths: LearningPath[];
+}
+
+const empty = (): DemoDB => ({ profile: null, sessions: [], answers: [], mastery: {}, history: [], paths: [] });
+
+function load(): DemoDB {
+  try {
+    const raw = localStorage.getItem(KEY);
+    return raw ? { ...empty(), ...JSON.parse(raw) } : empty();
+  } catch {
+    return empty();
+  }
+}
+const save = (db: DemoDB) => {
+  try { localStorage.setItem(KEY, JSON.stringify(db)); } catch { /* storage full or blocked */ }
+};
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`);
+
+const concepts: Concept[] = curriculumJson.concepts.map((c) => ({
+  id: c.slug, subjectId: SUBJECT_ID, slug: c.slug, name: c.name, description: c.description,
+  semester: c.semester, difficulty: c.difficulty, objectives: c.objectives, prerequisites: c.prerequisites,
+  resources: c.resource ? [{ title: c.resource.title, url: c.resource.url, kind: "reference" }] : [],
+}));
+
+const questions = curriculumJson.questions.map((q, i) => ({ id: `${q.c}:${i}`, ...q }));
+
+export function createDemoRepo(): Repository {
+  return {
+    mode: "demo",
+
+    async getCurriculum(): Promise<Curriculum> {
+      const s = curriculumJson.subject;
+      return { subjects: [{ id: SUBJECT_ID, slug: s.slug, name: s.name, branch: s.branch, description: s.description }], concepts };
+    },
+
+    async getQuestions(conceptIds): Promise<PublicQuestion[]> {
+      return questions.filter((q) => conceptIds.includes(q.c)).map((q) => ({ id: q.id, conceptId: q.c, body: q.q, options: q.o, difficulty: q.d }));
+    },
+
+    async getProfile(userId) {
+      const p = load().profile;
+      return p && p.id === userId ? p : null;
+    },
+
+    async saveProfile(userId, patch: ProfilePatch) {
+      const db = load();
+      const base: Profile = db.profile ?? {
+        id: userId, fullName: "", college: "", branch: "CSE", semester: 1, experience: "beginner", goals: "", role: "student", onboarded: false,
+      };
+      db.profile = { ...base, ...patch, id: userId, role: "student" };
+      save(db);
+      return db.profile;
+    },
+
+    async getMastery() { return Object.values(load().mastery); },
+    async getMasteryHistory() { return load().history; },
+    async getAnswers() { return load().answers.map(({ sessionId, conceptId, isCorrect, answeredAt }) => ({ sessionId, conceptId, isCorrect, answeredAt })); },
+
+    async getSessionAnswers(sessionId) {
+      return load().answers.filter((a) => a.sessionId === sessionId).map((a) => ({ questionId: a.questionId, conceptId: a.conceptId, isCorrect: a.isCorrect }));
+    },
+
+    async startSession(target, threshold, qpc) {
+      if (!concepts.some((c) => c.id === target)) throw new Error("Unknown concept");
+      const db = load();
+      const id = uid();
+      db.sessions.unshift({
+        id, subjectId: SUBJECT_ID, targetConceptId: target, status: "in_progress",
+        threshold: Math.max(0.05, Math.min(0.99, threshold)), questionsPerConcept: Math.max(1, Math.min(5, qpc)),
+        rootCauseIds: [], summary: {}, startedAt: new Date().toISOString(), completedAt: null,
+      });
+      save(db);
+      return id;
+    },
+
+    async submitAnswer(sessionId, questionId, selected): Promise<AnswerResult> {
+      const db = load();
+      const s = db.sessions.find((x) => x.id === sessionId);
+      if (!s) throw new Error("Session not found");
+      if (s.status !== "in_progress") throw new Error("Session is not active");
+      const q = questions.find((x) => x.id === questionId);
+      if (!q) throw new Error("Question not found");
+      if (!Number.isInteger(selected) || selected < 0 || selected > 3) throw new Error("Invalid option");
+      const prior = db.answers.find((a) => a.sessionId === sessionId && a.questionId === questionId);
+      if (prior) return { isCorrect: prior.isCorrect, correctIndex: q.a, explanation: q.e, duplicate: true };
+      const isCorrect = selected === q.a;
+      db.answers.push({ sessionId, questionId, conceptId: q.c, isCorrect, answeredAt: new Date().toISOString(), selected, difficulty: q.d });
+      save(db);
+      return { isCorrect, correctIndex: q.a, explanation: q.e, duplicate: false };
+    },
+
+    async recordConceptMastery(sessionId, conceptId) {
+      const db = load();
+      const s = db.sessions.find((x) => x.id === sessionId);
+      if (!s) throw new Error("Session not found");
+      const rows = db.answers.filter((a) => a.sessionId === sessionId && a.conceptId === conceptId);
+      if (!rows.length) throw new Error("No answers for this concept");
+      const mastery = Math.round(estimateMastery(rows.map((r) => ({ correct: r.isCorrect, difficulty: r.difficulty }))) * 1000) / 1000;
+      const status = statusFor(mastery, { ...DEFAULT_CONFIG, masteryThreshold: s.threshold, shakyThreshold: Math.min(0.5, s.threshold) }) as MasteryRecord["status"];
+      const now = new Date().toISOString();
+      db.mastery[conceptId] = { conceptId, mastery, status, updatedAt: now };
+      db.history = db.history.filter((h) => !(h.sessionId === sessionId && h.conceptId === conceptId));
+      db.history.push({ conceptId, sessionId, mastery, status, updatedAt: now });
+      save(db);
+      return mastery;
+    },
+
+    async completeSession(sessionId, rootCauseIds, summary: SessionSummary) {
+      const db = load();
+      const s = db.sessions.find((x) => x.id === sessionId);
+      if (!s || s.status !== "in_progress") return;
+      for (const rc of rootCauseIds) {
+        const h = db.history.find((x) => x.sessionId === sessionId && x.conceptId === rc);
+        if (!h || h.mastery >= s.threshold) throw new Error("Root cause not supported by session evidence");
+      }
+      Object.assign(s, { status: "completed", completedAt: new Date().toISOString(), rootCauseIds, summary });
+      save(db);
+    },
+
+    async abandonSession(sessionId) {
+      const db = load();
+      const s = db.sessions.find((x) => x.id === sessionId);
+      if (s && s.status === "in_progress") Object.assign(s, { status: "abandoned", completedAt: new Date().toISOString() });
+      save(db);
+    },
+
+    async getSession(id) { return load().sessions.find((s) => s.id === id) ?? null; },
+    async listSessions() { return load().sessions; },
+
+    async createLearningPath(sessionId, targetConceptId, conceptIds) {
+      const db = load();
+      const id = uid();
+      db.paths.unshift({
+        id, sessionId, targetConceptId, createdAt: new Date().toISOString(),
+        items: conceptIds.map((conceptId, position) => ({ id: uid(), conceptId, position, completed: false, completedAt: null })),
+      });
+      save(db);
+      return id;
+    },
+
+    async getLearningPath(id) { return load().paths.find((p) => p.id === id) ?? null; },
+    async listLearningPaths() { return load().paths; },
+
+    async setPathItemCompleted(itemId, completed) {
+      const db = load();
+      for (const p of db.paths) {
+        const item = p.items.find((i) => i.id === itemId);
+        if (item) { item.completed = completed; item.completedAt = completed ? new Date().toISOString() : null; }
+      }
+      save(db);
+    },
+  };
+}

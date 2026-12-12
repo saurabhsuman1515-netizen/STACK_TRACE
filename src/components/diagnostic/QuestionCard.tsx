@@ -1,0 +1,57 @@
+import { motion } from "framer-motion";
+import { CheckCircle2, XCircle } from "lucide-react";
+import type { AnswerResult, PublicQuestion } from "@/lib/data/types";
+import { cn } from "@/lib/utils";
+
+interface Props {
+  question: PublicQuestion;
+  selected: number | null;
+  feedback: AnswerResult | null;
+  disabled?: boolean;
+  onSelect: (i: number) => void;
+}
+
+const LETTERS = ["A", "B", "C", "D"];
+
+/** One multiple-choice question. Options are a radio group so keyboard and screen-reader use works. */
+export function QuestionCard({ question, selected, feedback, disabled, onSelect }: Props) {
+  return (
+    <motion.div key={question.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2 }}>
+      <h2 className="text-lg font-semibold leading-snug sm:text-xl">{question.body}</h2>
+      <div role="radiogroup" aria-label="Answer options" className="mt-5 space-y-2.5">
+        {question.options.map((opt, i) => {
+          const isSelected = selected === i;
+          const isCorrect = feedback && feedback.correctIndex === i;
+          const isWrongPick = feedback && isSelected && !feedback.isCorrect;
+          return (
+            <button
+              key={i}
+              role="radio"
+              aria-checked={isSelected}
+              disabled={disabled || !!feedback}
+              onClick={() => onSelect(i)}
+              className={cn(
+                "flex w-full min-h-[52px] items-start gap-3 rounded-2xl border px-4 py-3 text-left text-sm transition sm:text-base",
+                "hairline hover:border-brand/60 disabled:cursor-default",
+                isSelected && !feedback && "border-brand bg-brand/10",
+                isCorrect && "border-mastered bg-mastered/10",
+                isWrongPick && "border-alert bg-alert/10",
+              )}
+            >
+              <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-md font-mono text-xs font-medium" style={{ background: "rgba(148,163,184,0.2)" }}>{LETTERS[i]}</span>
+              <span className="flex-1 break-words">{opt}</span>
+              {isCorrect && <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-mastered" aria-label="Correct answer" />}
+              {isWrongPick && <XCircle className="mt-0.5 h-5 w-5 shrink-0 text-alert" aria-label="Your answer was incorrect" />}
+            </button>
+          );
+        })}
+      </div>
+      {feedback && (
+        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} role="status" className={cn("mt-4 rounded-2xl p-4 text-sm", feedback.isCorrect ? "bg-mastered/10" : "bg-alert/10")}>
+          <p className="font-semibold">{feedback.isCorrect ? "Correct" : "Not quite"}</p>
+          <p className="mt-1 text-muted-fg">{feedback.explanation}</p>
+        </motion.div>
+      )}
+    </motion.div>
+  );
+}
