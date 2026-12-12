@@ -72,11 +72,66 @@ export function ProfilePage() {
 
 export function SettingsPage() {
   const { theme, setTheme } = useTheme();
-  const { updatePassword, signOut, demo } = useAuth();
+  const { user, updatePassword, signOut, deleteAccount, demo } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
   const [pw, setPw] = useState("");
   const [busy, setBusy] = useState(false);
+  const [exportBusy, setExportBusy] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleteText, setDeleteText] = useState("");
+  const [deleting, setDeleting] = useState(false);
+
+  async function exportData() {
+    if (!user) return;
+    setExportBusy(true);
+    try {
+      const [profile, sessions, answers, mastery, masteryHistory, learningPaths, reviewSchedule] = await Promise.all([
+        repo.getProfile(user.id),
+        repo.listSessions(),
+        repo.getAnswers(user.id),
+        repo.getMastery(user.id),
+        repo.getMasteryHistory(user.id),
+        repo.listLearningPaths(),
+        repo.getReviewSchedule(user.id),
+      ]);
+      const data = {
+        format: "stacktrace-user-data-v1",
+        exportedAt: new Date().toISOString(),
+        profile,
+        sessions,
+        answers,
+        mastery,
+        masteryHistory,
+        learningPaths,
+        reviewSchedule,
+      };
+      const blobUrl = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
+      const link = document.createElement("a");
+      link.href = blobUrl;
+      link.download = `stacktrace-data-${new Date().toISOString().slice(0, 10)}.json`;
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+      toast.show("Your data export has been downloaded.", "success");
+    } catch {
+      toast.show("Couldn't export your data. Check your connection and try again.", "error");
+    } finally {
+      setExportBusy(false);
+    }
+  }
+
+  async function removeAccount() {
+    setDeleting(true);
+    try {
+      await deleteAccount();
+      navigate("/", { replace: true });
+    } catch {
+      toast.show("We couldn't complete account deletion. Check your connection and try again.", "error");
+    } finally {
+      setDeleting(false);
+    }
+  }
+
   return (
     <div className="max-w-xl space-y-6">
       <header><p className="label-mono">Preferences</p><h1 className="mt-1 text-3xl font-bold">Settings</h1></header>
@@ -107,11 +162,34 @@ export function SettingsPage() {
         <p className="mt-1 text-sm text-muted-fg">The app shell installs for faster loading and shows an offline page without a connection. Diagnostics, progress and the knowledge map need an internet connection, and private student data is never cached.</p>
       </GlassCard>
       <GlassCard>
+        <h2 className="font-semibold">Your data</h2>
+        <p className="mt-1 text-sm text-muted-fg">Download a copy of your profile, diagnoses, answers, mastery history, learning paths and review schedule.</p>
+        <button className="btn-outline mt-3" onClick={exportData} disabled={exportBusy || !user}>
+          {exportBusy ? "Preparing export…" : "Download my data"}
+        </button>
+      </GlassCard>
+      <GlassCard>
+        <h2 className="font-semibold text-alert">Delete account</h2>
+        <p className="mt-1 text-sm text-muted-fg">Permanently remove your account and its associated StackTrace data. This cannot be undone.</p>
+        {!deleteOpen ? (
+          <button className="btn-outline mt-3 border-alert/60 text-alert" onClick={() => setDeleteOpen(true)}>Delete my account</button>
+        ) : (
+          <form className="mt-3 space-y-3" onSubmit={(event) => { event.preventDefault(); if (deleteText === "DELETE") void removeAccount(); }}>
+            <label htmlFor="delete-account-confirmation" className="block text-sm">Type DELETE to confirm.</label>
+            <input id="delete-account-confirmation" className="input" value={deleteText} onChange={(event) => setDeleteText(event.target.value)} autoComplete="off" />
+            <div className="flex flex-wrap gap-2">
+              <button className="btn-outline border-alert/60 text-alert" disabled={deleting || deleteText !== "DELETE"}>{deleting ? "Deleting…" : "Permanently delete"}</button>
+              <button type="button" className="btn-ghost" disabled={deleting} onClick={() => { setDeleteOpen(false); setDeleteText(""); }}>Cancel</button>
+            </div>
+          </form>
+        )}
+      </GlassCard>
+      <GlassCard>
         <button className="btn-outline" onClick={async () => {
           try { await signOut(); navigate("/"); }
           catch { toast.show("Couldn't sign out. Check your connection and try again.", "error"); }
         }}>Sign out</button>
-        <p className="mt-3 text-xs text-muted-fg">Need help? <Link className="text-brand hover:underline" to="/about">About StackTrace</Link></p>
+        <p className="mt-3 text-xs text-muted-fg">Need help? <Link className="text-brand hover:underline" to="/about">About StackTrace</Link> · <Link className="text-brand hover:underline" to="/privacy">Privacy</Link> · <Link className="text-brand hover:underline" to="/terms">Terms</Link></p>
       </GlassCard>
     </div>
   );

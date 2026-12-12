@@ -14,6 +14,7 @@ interface AuthContextValue {
   signIn(email: string, password: string): Promise<void>;
   signUp(email: string, password: string, fullName: string): Promise<{ needsEmailConfirmation: boolean }>;
   signOut(): Promise<void>;
+  deleteAccount(): Promise<void>;
   resetPassword(email: string): Promise<void>;
   updatePassword(password: string): Promise<void>;
 }
@@ -101,6 +102,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
   }, []);
 
+  const deleteAccount = useCallback(async () => {
+    if (!supabase) {
+      localStorage.removeItem(DEMO_KEY);
+      localStorage.removeItem("stacktrace-demo-name");
+      localStorage.removeItem("stacktrace-demo-v1");
+      for (let index = localStorage.length - 1; index >= 0; index--) {
+        const key = localStorage.key(index);
+        if (key?.startsWith("stacktrace-pending-answer:")) localStorage.removeItem(key);
+      }
+      setUser(null);
+      return;
+    }
+    const { error } = await supabase.functions.invoke("delete-account");
+    if (error) throw new Error("We couldn't delete your account. Check your connection and try again.");
+    const { error: signOutError } = await supabase.auth.signOut({ scope: "local" });
+    setUser(null);
+    if (signOutError) throw new Error("Your account was deleted, but this tab couldn't clear its local sign-in. Close the tab before continuing.");
+  }, []);
+
   const resetPassword = useCallback(async (email: string) => {
     if (!supabase) return; // nothing to send in demo mode
     const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/settings` });
@@ -114,8 +134,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ user, loading, demo: !isSupabaseConfigured, signIn, signUp, signOut, resetPassword, updatePassword }),
-    [user, loading, signIn, signUp, signOut, resetPassword, updatePassword],
+    () => ({ user, loading, demo: !isSupabaseConfigured, signIn, signUp, signOut, deleteAccount, resetPassword, updatePassword }),
+    [user, loading, signIn, signUp, signOut, deleteAccount, resetPassword, updatePassword],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

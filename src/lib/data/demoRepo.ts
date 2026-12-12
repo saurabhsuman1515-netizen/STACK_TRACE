@@ -217,6 +217,13 @@ export function createDemoRepo(): Repository {
         .map(({ id, conceptId, intervalDays, dueAt, completedAt }) => ({ id, conceptId, intervalDays, dueAt, completedAt }));
     },
 
+    async getReviewSchedule(userId) {
+      return load().reviewSchedule
+        .filter((review) => review.userId === userId)
+        .sort((a, b) => a.dueAt.localeCompare(b.dueAt))
+        .map(({ id, conceptId, intervalDays, dueAt, completedAt }) => ({ id, conceptId, intervalDays, dueAt, completedAt }));
+    },
+
     async completeReview(reviewId) {
       const db = load();
       const review = db.reviewSchedule.find((item) => item.id === reviewId);

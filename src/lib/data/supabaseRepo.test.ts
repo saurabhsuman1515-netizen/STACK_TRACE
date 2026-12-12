@@ -129,6 +129,23 @@ describe("Supabase repository integration", () => {
     expect(fetcher).toHaveBeenCalledTimes(2);
   });
 
+  it("exports the full review schedule, including completed reviews", async () => {
+    const fetcher = vi.fn<typeof fetch>(async (input) => {
+      const url = new URL(typeof input === "string" ? input : input instanceof Request ? input.url : input.toString());
+      expect(url.pathname).toBe("/rest/v1/review_schedule");
+      expect(url.searchParams.get("user_id")).toBe("eq.user-1");
+      expect(url.searchParams.has("completed_at")).toBe(false);
+      return response([
+        { id: "review-1", concept_id: "concept-1", interval_days: 3, due_at: "2026-04-10T00:00:00Z", completed_at: null },
+        { id: "review-2", concept_id: "concept-1", interval_days: 7, due_at: "2026-04-14T00:00:00Z", completed_at: "2026-04-14T08:00:00Z" },
+      ]);
+    });
+    const repo = makeRepo(fetcher);
+
+    await expect(repo.getReviewSchedule("user-1")).resolves.toHaveLength(2);
+    expect(fetcher).toHaveBeenCalledOnce();
+  });
+
   it("uses only the report-sharing RPCs and returns the shared report snapshot", async () => {
     const snapshot = { result: { targetId: "concept-1" }, conceptNames: { "concept-1": "Pointers" } };
     const fetcher = vi.fn<typeof fetch>(async (input, init) => {

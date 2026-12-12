@@ -174,6 +174,7 @@ export interface Repository {
   listLearningPaths(): Promise<LearningPath[]>;
   setPathItemCompleted(itemId: string, completed: boolean): Promise<void>;
   getDueReviews(userId: string, dueBefore: string): Promise<ReviewRecord[]>;
+  getReviewSchedule(userId: string): Promise<ReviewRecord[]>;
   completeReview(reviewId: string): Promise<void>;
   getReportShareStatus(sessionId: string): Promise<boolean>;
   createSharedReport(sessionId: string): Promise<string>;

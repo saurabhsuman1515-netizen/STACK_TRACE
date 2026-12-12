@@ -212,6 +212,20 @@ export function createSupabaseRepo(sb: SupabaseClient): Repository {
       }));
     },
 
+    async getReviewSchedule(userId): Promise<ReviewRecord[]> {
+      const rows = unwrap<any[]>(await sb.from("review_schedule")
+        .select("id, concept_id, interval_days, due_at, completed_at")
+        .eq("user_id", userId)
+        .order("due_at"));
+      return rows.map((row) => ({
+        id: row.id,
+        conceptId: row.concept_id,
+        intervalDays: row.interval_days,
+        dueAt: row.due_at,
+        completedAt: row.completed_at,
+      }));
+    },
+
     async completeReview(reviewId) {
       unwrap(await sb.from("review_schedule").update({ completed_at: new Date().toISOString() }).eq("id", reviewId));
     },

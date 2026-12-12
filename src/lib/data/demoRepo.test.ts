@@ -36,6 +36,7 @@ describe("demo review schedule", () => {
 
     await repo.completeReview(due[0].id);
     await expect(repo.getDueReviews("student-1", new Date(Date.now() + 22 * 24 * 60 * 60 * 1000).toISOString())).resolves.toHaveLength(2);
+    await expect(repo.getReviewSchedule("student-1")).resolves.toHaveLength(3);
   });
 
   it("creates an opt-in read-only link that can be revoked", async () => {
