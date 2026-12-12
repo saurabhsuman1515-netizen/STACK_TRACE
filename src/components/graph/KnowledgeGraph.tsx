@@ -4,10 +4,11 @@ import "reactflow/dist/style.css";
 import type { CurriculumIndex } from "@/lib/curriculum";
 import { depths } from "@/lib/graph/dag";
 import { STATUS_META } from "@/components/ui/primitives";
-import type { MasteryStatus } from "@/lib/diagnostic/engine";
 import { cn } from "@/lib/utils";
+import type { NodeState } from "./types";
+export { GraphLegend } from "./GraphLegend";
 
-export type NodeState = MasteryStatus | "learning";
+export type { NodeState } from "./types";
 
 interface ConceptNodeData {
   name: string;
@@ -32,14 +33,13 @@ const ConceptNodeView = memo(function ConceptNodeView({ data }: NodeProps<Concep
         data.state === "gap" && "animate-pulseRing",
       )}
       style={{ borderLeft: `5px solid ${meta.colour}` }}
-      role="button"
-      aria-label={`${data.name}, ${meta.label}${data.mastery != null ? `, ${Math.round(data.mastery * 100)} percent` : ""}`}
     >
+      <span className="sr-only">{meta.label}{data.mastery != null ? `, ${Math.round(data.mastery * 100)} percent` : ""}</span>
       <Handle type="target" position={Position.Left} className="!h-2 !w-2 !border-0 !bg-slate-400" />
       <p className="truncate text-sm font-semibold">{data.name}</p>
       <div className="mt-1 flex items-center justify-between">
         <span className="font-mono text-[10px] text-muted-fg">{data.slug}</span>
-        <span className="font-mono text-[11px] font-medium" style={{ color: meta.colour }}>
+        <span className="font-mono text-[11px] font-medium" style={{ color: meta.textColour }}>
           {data.mastery != null ? `${Math.round(data.mastery * 100)}%` : `S${data.semester}`}
         </span>
       </div>
@@ -109,7 +109,16 @@ export function KnowledgeGraph({ idx, visibleIds, states, mastery, pathIds, high
   }, [idx, visibleIds, states, mastery, pathIds, highlightIds, selectedId]);
 
   return (
-    <div style={{ height }} className="card-solid w-full overflow-hidden rounded-xl2" aria-label="Knowledge dependency graph">
+    <div style={{ height }} className="card-solid w-full overflow-hidden rounded-xl2" role="region" aria-label="Interactive knowledge dependency graph"
+      onKeyDownCapture={(event) => {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        const node = (event.target as HTMLElement).closest<HTMLElement>(".react-flow__node");
+        const id = node?.dataset.id;
+        if (id && visibleIds.has(id)) {
+          event.preventDefault();
+          onSelect?.(id);
+        }
+      }}>
       <ReactFlow
         nodes={nodes}
         edges={edges}
@@ -132,16 +141,5 @@ export function KnowledgeGraph({ idx, visibleIds, states, mastery, pathIds, high
         {minimap && <MiniMap pannable zoomable nodeColor={(n) => HEX[(n.data as ConceptNodeData).state]} />}
       </ReactFlow>
     </div>
-  );
-}
-
-export function GraphLegend() {
-  const items: NodeState[] = ["mastered", "shaky", "gap", "unassessed", "learning"];
-  return (
-    <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs" aria-label="Legend">
-      {items.map((s) => (
-        <li key={s} className="flex items-center gap-1.5"><span className="h-3 w-3 rounded-full" style={{ background: STATUS_META[s].colour }} />{STATUS_META[s].label}</li>
-      ))}
-    </ul>
   );
 }

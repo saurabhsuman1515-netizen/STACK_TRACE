@@ -1,15 +1,13 @@
-import { lazy, Suspense, useMemo, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import { ArrowRight, BarChart3, GitBranch, Map as MapIcon, Route, Search, Target } from "lucide-react";
 import curriculumJson from "../../data/curriculum.json";
 import { indexCurriculum } from "@/lib/curriculum";
 import type { Concept } from "@/lib/data/types";
-import { GraphLegend, type NodeState } from "@/components/graph/KnowledgeGraph";
-import { Skeleton } from "@/components/ui/primitives";
-
-const KnowledgeGraph = lazy(() => import("@/components/graph/KnowledgeGraph").then((m) => ({ default: m.KnowledgeGraph })));
-import { GlassCard } from "@/components/ui/primitives";
+import { GraphLegend } from "@/components/graph/GraphLegend";
+import type { NodeState } from "@/components/graph/types";
+import { GlassCard, STATUS_META } from "@/components/ui/primitives";
 
 /** Public, static curriculum for marketing previews. Contains no student data. */
 const previewSubjects = curriculumJson.subjects;
@@ -29,18 +27,32 @@ const DEMO_STATES: Record<string, NodeState> = {
   "c-basics": "mastered", "variables-types": "mastered", functions: "mastered", recursion: "shaky",
   pointers: "gap", "linked-lists": "gap", trees: "gap", "binary-trees": "unassessed", bst: "unassessed", "avl-trees": "gap",
 };
-const DEMO_PATH = new Set(["pointers", "linked-lists", "trees", "binary-trees", "bst", "avl-trees"]);
 
 function GraphPreview({ height }: { height: string }) {
   const [sel, setSel] = useState<string | null>("avl-trees");
-  const visible = useMemo(() => new Set(Object.keys(DEMO_STATES)), []);
-  const states = useMemo(() => new Map(Object.entries(DEMO_STATES)) as Map<string, NodeState>, []);
-  const none = useMemo(() => new Map<string, number>(), []);
+  const chain = ["pointers", "linked-lists", "trees", "binary-trees", "bst", "avl-trees"];
   return (
-    <div>
-      <Suspense fallback={<Skeleton className="w-full" />}>
-        <KnowledgeGraph idx={previewIdx} visibleIds={visible} states={states} mastery={none} pathIds={DEMO_PATH} selectedId={sel} onSelect={setSel} height={height} minimap={false} />
-      </Suspense>
+    <div style={{ minHeight: height }} role="region" aria-label="Illustrative AVL Trees prerequisite chain" className="flex flex-col justify-center">
+      <p className="mb-3 text-center text-xs text-muted-fg">Prerequisite chain · select a concept to inspect its sample state</p>
+      <div className="flex items-center gap-2 overflow-x-auto pb-2" role="group" aria-label="Concepts from Pointers to AVL Trees">
+        {chain.map((id, index) => {
+          const concept = previewIdx.byId.get(id);
+          if (!concept) return null;
+          const state = DEMO_STATES[id] ?? "unassessed";
+          const meta = STATUS_META[state];
+          return (
+            <div key={id} className="flex shrink-0 items-center gap-2">
+              <button onClick={() => setSel(id)} aria-pressed={sel === id}
+                className={`card-solid flex min-h-16 w-36 flex-col justify-center rounded-xl p-3 text-left ${sel === id ? "ring-2 ring-brand" : ""}`}>
+                <span className="text-sm font-semibold">{concept.name}</span>
+                <span className="mt-1 text-xs" style={{ color: meta.textColour }}>{meta.label}</span>
+              </button>
+              {index < chain.length - 1 && <ArrowRight className="h-4 w-4 shrink-0 text-muted-fg" aria-hidden />}
+            </div>
+          );
+        })}
+      </div>
+      <p className="mt-2 text-center text-sm text-muted-fg">Selected: <strong className="text-[var(--fg)]">{sel ? previewIdx.byId.get(sel)?.name : "None"}</strong></p>
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2"><GraphLegend /><span className="font-mono text-[11px] text-muted-fg">Illustrative example, not real student data</span></div>
     </div>
   );
@@ -172,7 +184,7 @@ export function LandingPage() {
             <div className="grid grid-cols-4 gap-2" role="img" aria-label="Sample heatmap of concepts coloured by mastery state">
               {previewIdx.curriculum.concepts.map((c) => {
                 const st = DEMO_STATES[c.slug] ?? "unassessed";
-                const bg = { mastered: "bg-mastered", shaky: "bg-shaky", gap: "bg-alert", unassessed: "bg-slate-400/60", learning: "bg-brand" }[st];
+                const bg = { mastered: "bg-green-700", shaky: "bg-amber-700", gap: "bg-alert-600", unassessed: "bg-slate-600", learning: "bg-brand-700" }[st];
                 return <div key={c.id} className={`${bg} flex aspect-square items-end rounded-xl p-1.5 text-[10px] font-semibold leading-tight text-white`}>{c.name}</div>;
               })}
             </div>

@@ -21,6 +21,18 @@ describe("QuestionCard", () => {
     expect(onSelect).toHaveBeenCalledWith(1);
   });
 
+  it("supports arrow-key radio navigation and moves focus to the next question", () => {
+    const onSelect = vi.fn();
+    const { rerender } = render(<QuestionCard question={q} selected={null} feedback={null} onSelect={onSelect} reported={false} reporting={false} onReport={() => {}} />);
+    const first = screen.getByRole("radio", { name: /^A/ });
+    fireEvent.keyDown(first, { key: "ArrowDown" });
+    expect(onSelect).toHaveBeenCalledWith(1);
+    expect(document.activeElement).toBe(screen.getByRole("radio", { name: /^B/ }));
+
+    rerender(<QuestionCard question={{ ...q, id: "q2", body: "A new question" }} selected={null} feedback={null} onSelect={onSelect} reported={false} reporting={false} onReport={() => {}} />);
+    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "A new question" }));
+  });
+
   it("shows explanation and locks options after feedback", () => {
     render(<QuestionCard question={q} selected={0} feedback={{ isCorrect: false, correctIndex: 1, explanation: "Integer division drops the fraction.", duplicate: false }} onSelect={() => {}} reported={false} reporting={false} onReport={() => {}} />);
     expect(screen.getByText("Not quite")).toBeInTheDocument();

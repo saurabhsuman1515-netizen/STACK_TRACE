@@ -31,9 +31,10 @@ export default defineConfig(({ mode }) => {
         manifest: false, // we ship public/manifest.webmanifest ourselves
         workbox: {
           globPatterns: ["**/*.{js,css,html,svg,png,woff2}"],
+          globIgnores: ["**/analytics-*.js", "**/charts-*.js", "**/graph-*.js", "**/KnowledgeGraph-*.js", "**/supabase-*.js"],
           navigateFallback: "/index.html",
           navigateFallbackDenylist: [/^\/api\//],
-          // Only static, public assets are precached. Supabase API traffic is never cached.
+          // Keep the app shell cached without downloading large Supabase, chart, or graph bundles up front.
           runtimeCaching: [
             {
               urlPattern: ({ url }) => url.hostname.endsWith(".supabase.co"),
@@ -54,7 +55,6 @@ export default defineConfig(({ mode }) => {
           manualChunks: {
             react: ["react", "react-dom", "react-router-dom"],
             graph: ["reactflow"],
-            charts: ["recharts"],
             motion: ["framer-motion"],
             supabase: ["@supabase/supabase-js"],
           },

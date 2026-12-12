@@ -52,12 +52,12 @@ export function ProgressBar({ value, label, tone = "brand" }: { value: number; l
   );
 }
 
-export const STATUS_META: Record<MasteryStatus | "learning", { label: string; colour: string; chip: string }> = {
-  mastered: { label: "Mastered", colour: "var(--mastered)", chip: "bg-mastered/15 text-mastered" },
-  shaky: { label: "Shaky", colour: "var(--shaky)", chip: "bg-shaky/15 text-amber-600" },
-  gap: { label: "Knowledge gap", colour: "var(--alert)", chip: "bg-alert/15 text-alert" },
-  unassessed: { label: "Not yet assessed", colour: "var(--grey)", chip: "bg-slate-500/15 text-muted-fg" },
-  learning: { label: "Currently learning", colour: "var(--learning)", chip: "bg-brand/15 text-brand" },
+export const STATUS_META: Record<MasteryStatus | "learning", { label: string; colour: string; textColour: string; chip: string }> = {
+  mastered: { label: "Mastered", colour: "var(--mastered)", textColour: "var(--mastered-text)", chip: "bg-mastered/15 text-mastered" },
+  shaky: { label: "Shaky", colour: "var(--shaky)", textColour: "var(--shaky-text)", chip: "bg-shaky/15 text-shaky" },
+  gap: { label: "Knowledge gap", colour: "var(--alert)", textColour: "var(--alert-text)", chip: "bg-alert/15 text-alert" },
+  unassessed: { label: "Not yet assessed", colour: "var(--grey)", textColour: "var(--muted)", chip: "bg-slate-500/15 text-muted-fg" },
+  learning: { label: "Currently learning", colour: "var(--learning)", textColour: "var(--brand-text)", chip: "bg-brand/15 text-brand" },
 };
 
 export function StatusBadge({ status }: { status: MasteryStatus | "learning" }) {

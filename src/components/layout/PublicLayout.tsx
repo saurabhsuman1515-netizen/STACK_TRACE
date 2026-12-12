@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import { Menu, X } from "lucide-react";
 import { Logo } from "@/components/ui/primitives";
-import { ThemeToggle } from "./AppLayout";
+import { ThemeToggle } from "./ThemeToggle";
 import { useAuth } from "@/context/AuthContext";
 
 export function PublicLayout() {
@@ -63,7 +63,7 @@ export function PublicLayout() {
           </div>
           <div>
             <p className="label-mono mb-3">Product</p>
-            <ul className="space-y-2 text-sm"><li><Link to="/features" className="hover:text-brand">Features</Link></li><li><Link to="/about" className="hover:text-brand">About</Link></li><li><Link to="/register" className="hover:text-brand">Get started</Link></li></ul>
+            <ul className="space-y-2 text-sm"><li><Link to="/features" className="hover:text-brand">Features</Link></li><li><Link to="/about" className="hover:text-brand">About</Link></li><li><Link to="/register" className="hover:text-brand">Get started</Link></li><li><Link to="/privacy" className="hover:text-brand">Privacy</Link></li><li><Link to="/terms" className="hover:text-brand">Terms</Link></li></ul>
           </div>
           <div>
             <p className="label-mono mb-3">Account</p>

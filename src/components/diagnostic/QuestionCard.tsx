@@ -1,5 +1,6 @@
 import { motion } from "framer-motion";
 import { CheckCircle2, Flag, XCircle } from "lucide-react";
+import { useEffect, useRef } from "react";
 import type { AnswerResult, PublicQuestion } from "@/lib/data/types";
 import { cn } from "@/lib/utils";
 
@@ -18,9 +19,20 @@ const LETTERS = ["A", "B", "C", "D"];
 
 /** One multiple-choice question. Options are a radio group so keyboard and screen-reader use works. */
 export function QuestionCard({ question, selected, feedback, disabled, onSelect, reported, reporting, onReport }: Props) {
+  const optionRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const questionRef = useRef<HTMLHeadingElement>(null);
+  const feedbackRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    questionRef.current?.focus();
+  }, [question.id]);
+  useEffect(() => {
+    if (feedback) feedbackRef.current?.focus();
+  }, [feedback]);
+
   return (
     <motion.div key={question.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2 }}>
-      <h2 className="text-lg font-semibold leading-snug sm:text-xl">{question.body}</h2>
+      <h2 ref={questionRef} tabIndex={-1} className="text-lg font-semibold leading-snug outline-none sm:text-xl">{question.body}</h2>
       <div role="radiogroup" aria-label="Answer options" className="mt-5 space-y-2.5">
         {question.options.map((opt, i) => {
           const isSelected = selected === i;
@@ -31,8 +43,18 @@ export function QuestionCard({ question, selected, feedback, disabled, onSelect,
               key={i}
               role="radio"
               aria-checked={isSelected}
+              tabIndex={isSelected || (selected === null && i === 0) ? 0 : -1}
               disabled={disabled || !!feedback}
               onClick={() => onSelect(i)}
+              onKeyDown={(event) => {
+                if (event.key !== "ArrowDown" && event.key !== "ArrowRight" && event.key !== "ArrowUp" && event.key !== "ArrowLeft") return;
+                event.preventDefault();
+                const delta = event.key === "ArrowDown" || event.key === "ArrowRight" ? 1 : -1;
+                const next = (i + delta + question.options.length) % question.options.length;
+                onSelect(next);
+                optionRefs.current[next]?.focus();
+              }}
+              ref={(element) => { optionRefs.current[i] = element; }}
               className={cn(
                 "flex w-full min-h-[52px] items-start gap-3 rounded-2xl border px-4 py-3 text-left text-sm transition sm:text-base",
                 "hairline hover:border-brand/60 disabled:cursor-default",
@@ -50,7 +72,7 @@ export function QuestionCard({ question, selected, feedback, disabled, onSelect,
         })}
       </div>
       {feedback && (
-        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} role="status" className={cn("mt-4 rounded-2xl p-4 text-sm", feedback.isCorrect ? "bg-mastered/10" : "bg-alert/10")}>
+        <motion.div ref={feedbackRef} tabIndex={-1} initial={{ opacity: 0 }} animate={{ opacity: 1 }} role="status" className={cn("mt-4 rounded-2xl p-4 text-sm outline-none", feedback.isCorrect ? "bg-mastered/10" : "bg-alert/10")}>
           <p className="font-semibold">{feedback.isCorrect ? "Correct" : "Not quite"}</p>
           <p className="mt-1 text-muted-fg">{feedback.explanation}</p>
         </motion.div>

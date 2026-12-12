@@ -23,7 +23,7 @@ interface Props {
 
 function chipTone(status: MasteryStatus, isRoot: boolean) {
   if (isRoot) return "border-alert bg-alert/10 text-alert";
-  if (status === "shaky") return "border-shaky bg-shaky/10 text-amber-600";
+  if (status === "shaky") return "border-shaky bg-shaky/10 text-shaky";
   if (status === "mastered") return "border-mastered bg-mastered/10 text-mastered";
   if (status === "gap") return "border-alert/50 bg-alert/5 text-alert";
   return "border-slate-400/50 text-muted-fg";

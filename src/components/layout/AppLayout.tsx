@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { Activity, History, LayoutDashboard, LogOut, Map, Menu, Moon, Network, Settings, Sun, User, X, Stethoscope, Users } from "lucide-react";
+import { Activity, History, LayoutDashboard, LogOut, Map, Menu, Network, Settings, User, X, Stethoscope, Users } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
-import { useTheme } from "@/context/ThemeContext";
 import { useToast } from "@/context/ToastContext";
 import { useProfile } from "@/hooks/useData";
 import { ErrorBoundary, ErrorState, Logo, PageSkeleton } from "@/components/ui/primitives";
 import { cn } from "@/lib/utils";
+import { ThemeToggle } from "./ThemeToggle";
 
 const NAV = [
   { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -18,15 +18,6 @@ const NAV = [
   { to: "/profile", label: "Profile", icon: User },
   { to: "/settings", label: "Settings", icon: Settings },
 ];
-
-export function ThemeToggle({ className }: { className?: string }) {
-  const { theme, toggle } = useTheme();
-  return (
-    <button onClick={toggle} aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`} className={cn("btn-ghost !px-2.5", className)}>
-      {theme === "dark" ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
-    </button>
-  );
-}
 
 function ProfileMenu() {
   const { user, signOut } = useAuth();

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Search, X } from "lucide-react";
 import { ancestorsOf } from "@/lib/graph/dag";
@@ -19,6 +19,8 @@ export default function KnowledgeMapPage() {
   const [selected, setSelected] = useState<string | null>(null);
   const [showPath, setShowPath] = useState(true);
   const [sample, setSample] = useState(false);
+  const triggerRef = useRef<HTMLElement | null>(null);
+  const closeRef = useRef<HTMLButtonElement | null>(null);
 
   const records = useMemo(() => (sample && idx ? sampleMastery(idx) : mastery.data ?? []), [sample, idx, mastery.data]);
   const activePath = (paths.data ?? []).find((p) => p.items.some((i) => !i.completed));
@@ -48,6 +50,10 @@ export default function KnowledgeMapPage() {
   const sel = selected ? idx.byId.get(selected) : undefined;
   const selState = selected ? states.get(selected) ?? "unassessed" : "unassessed";
   const highlight = selected && idx ? new Set([selected, ...ancestorsOf(idx.graph, selected)]) : undefined;
+  useEffect(() => {
+    if (selected) closeRef.current?.focus();
+    else triggerRef.current?.focus();
+  }, [selected]);
 
   return (
     <div className="space-y-4">
@@ -79,18 +85,35 @@ export default function KnowledgeMapPage() {
         <p className="rounded-xl bg-brand/10 p-3 text-sm">Nothing assessed yet, so every concept is grey. <Link to="/diagnose" className="font-semibold text-brand hover:underline">Run a diagnosis</Link> or <button className="font-semibold text-brand hover:underline" onClick={() => setSample(true)}>preview with sample data</button>.</p>
       )}
 
+      <details className="rounded-xl border hairline">
+        <summary className="cursor-pointer px-4 py-3 text-sm font-semibold">Browse concepts with keyboard</summary>
+        <ul className="grid max-h-64 gap-1 overflow-y-auto p-2 sm:grid-cols-2" aria-label="Knowledge map concepts">
+          {[...visible].map((id) => {
+            const item = idx.byId.get(id);
+            if (!item) return null;
+            return <li key={id}><button className="min-h-11 w-full rounded-lg px-3 text-left text-sm hover:bg-slate-500/10" aria-pressed={selected === id} onClick={(event) => {
+              triggerRef.current = event.currentTarget;
+              setSelected(id);
+            }}>{item.name} · {states.get(id) ?? "Not yet assessed"}</button></li>;
+          })}
+        </ul>
+      </details>
+
       {visible.size === 0 ? (
         <GlassCard className="text-center text-sm text-muted-fg">No concepts match these filters.</GlassCard>
       ) : (
-        <KnowledgeGraph key={`${semester}-${subject}-${query}`} idx={idx} visibleIds={visible} states={states} mastery={masteryMap} pathIds={pathIds} highlightIds={highlight} selectedId={selected} onSelect={setSelected} height="min(68vh, 640px)" />
+        <KnowledgeGraph key={`${semester}-${subject}-${query}`} idx={idx} visibleIds={visible} states={states} mastery={masteryMap} pathIds={pathIds} highlightIds={highlight} selectedId={selected} onSelect={(id) => {
+          triggerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+          setSelected(id);
+        }} height="min(68vh, 640px)" />
       )}
       {sample && <button className="btn-outline" onClick={() => setSample(false)}>Hide sample data</button>}
 
       {sel && (
-        <div className="glass fixed inset-x-0 bottom-0 z-50 max-h-[70vh] overflow-y-auto rounded-t-3xl p-5 md:inset-x-auto md:bottom-6 md:right-6 md:w-96 md:rounded-3xl" role="dialog" aria-label={`${sel.name} details`}>
+        <div className="glass fixed inset-x-0 bottom-0 z-50 max-h-[70vh] overflow-y-auto rounded-t-3xl p-5 md:inset-x-auto md:bottom-6 md:right-6 md:w-96 md:rounded-3xl" role="dialog" aria-label={`${sel.name} details`} onKeyDown={(event) => { if (event.key === "Escape") setSelected(null); }}>
           <div className="flex items-start justify-between gap-3">
             <div><h2 className="text-xl font-bold">{sel.name}</h2><p className="font-mono text-xs text-muted-fg">Semester {sel.semester} · difficulty {sel.difficulty}/5</p></div>
-            <button className="btn-ghost !px-2.5" aria-label="Close details" onClick={() => setSelected(null)}><X className="h-5 w-5" /></button>
+            <button ref={closeRef} className="btn-ghost !px-2.5" aria-label="Close details" onClick={() => setSelected(null)}><X className="h-5 w-5" /></button>
           </div>
           <div className="mt-3 flex items-center gap-3"><StatusBadge status={selState} />{masteryMap.has(sel.id) && <span className="font-mono text-sm">{pct(masteryMap.get(sel.id))}</span>}</div>
           {masteryMap.has(sel.id) && <div className="mt-2"><ProgressBar value={masteryMap.get(sel.id)!} label="Estimated mastery" tone={selState === "mastered" ? "green" : selState === "shaky" ? "amber" : "red"} /></div>}

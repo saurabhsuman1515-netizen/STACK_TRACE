@@ -1,21 +1,29 @@
 import { lazy, Suspense } from "react";
+import { MotionConfig } from "framer-motion";
 import { Route, Routes, useLocation } from "react-router-dom";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { BackendHealthNotice } from "@/components/layout/BackendHealthNotice";
 import { PublicLayout } from "@/components/layout/PublicLayout";
 import { ErrorBoundary, PageSkeleton } from "@/components/ui/primitives";
 import { AboutPage, FeaturesPage, LandingPage, NotFoundPage } from "@/pages/PublicPages";
-import { ForgotPasswordPage, LoginPage, RegisterPage } from "@/pages/AuthPages";
-import { OnboardingPage, ProfilePage, SettingsPage } from "@/pages/AccountPages";
-import DashboardPage from "@/pages/DashboardPage";
-import DiagnosePage from "@/pages/DiagnosePage";
-import DiagnoseSessionPage from "@/pages/DiagnoseSessionPage";
-import LearningPathPage from "@/pages/LearningPathPage";
-import { SubjectDetailPage, SubjectsPage } from "@/pages/SubjectsPages";
-import HistoryPage from "@/pages/HistoryPage";
-import SharedReportPage from "@/pages/SharedReportPage";
-import { ClassesPage, InstructorPage } from "@/pages/ClassroomPages";
-import AdminPage from "@/pages/AdminPage";
+import { PrivacyPage, TermsPage } from "@/pages/LegalPages";
+const LoginPage = lazy(() => import("@/pages/AuthPages").then((m) => ({ default: m.LoginPage })));
+const RegisterPage = lazy(() => import("@/pages/AuthPages").then((m) => ({ default: m.RegisterPage })));
+const ForgotPasswordPage = lazy(() => import("@/pages/AuthPages").then((m) => ({ default: m.ForgotPasswordPage })));
+const OnboardingPage = lazy(() => import("@/pages/AccountPages").then((m) => ({ default: m.OnboardingPage })));
+const ProfilePage = lazy(() => import("@/pages/AccountPages").then((m) => ({ default: m.ProfilePage })));
+const SettingsPage = lazy(() => import("@/pages/AccountPages").then((m) => ({ default: m.SettingsPage })));
+const DashboardPage = lazy(() => import("@/pages/DashboardPage"));
+const DiagnosePage = lazy(() => import("@/pages/DiagnosePage"));
+const DiagnoseSessionPage = lazy(() => import("@/pages/DiagnoseSessionPage"));
+const LearningPathPage = lazy(() => import("@/pages/LearningPathPage"));
+const SubjectsPage = lazy(() => import("@/pages/SubjectsPages").then((m) => ({ default: m.SubjectsPage })));
+const SubjectDetailPage = lazy(() => import("@/pages/SubjectsPages").then((m) => ({ default: m.SubjectDetailPage })));
+const HistoryPage = lazy(() => import("@/pages/HistoryPage"));
+const SharedReportPage = lazy(() => import("@/pages/SharedReportPage"));
+const ClassesPage = lazy(() => import("@/pages/ClassroomPages").then((m) => ({ default: m.ClassesPage })));
+const InstructorPage = lazy(() => import("@/pages/ClassroomPages").then((m) => ({ default: m.InstructorPage })));
+const AdminPage = lazy(() => import("@/pages/AdminPage"));
 
 // The graph library is large, so the map page is loaded on demand.
 const KnowledgeMapPage = lazy(() => import("@/pages/KnowledgeMapPage"));
@@ -23,7 +31,7 @@ const KnowledgeMapPage = lazy(() => import("@/pages/KnowledgeMapPage"));
 export default function App() {
   const location = useLocation();
   return (
-    <>
+    <MotionConfig reducedMotion="user">
       <BackendHealthNotice />
       <ErrorBoundary key={location.pathname}>
         <Suspense fallback={<div className="p-6"><PageSkeleton /></div>}>
@@ -32,6 +40,8 @@ export default function App() {
               <Route path="/" element={<LandingPage />} />
               <Route path="/about" element={<AboutPage />} />
               <Route path="/features" element={<FeaturesPage />} />
+              <Route path="/privacy" element={<PrivacyPage />} />
+              <Route path="/terms" element={<TermsPage />} />
               <Route path="/share/:token" element={<SharedReportPage />} />
             </Route>
             <Route path="/login" element={<LoginPage />} />
@@ -57,6 +67,6 @@ export default function App() {
           </Routes>
         </Suspense>
       </ErrorBoundary>
-    </>
+    </MotionConfig>
   );
 }
