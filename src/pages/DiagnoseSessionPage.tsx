@@ -305,7 +305,7 @@ function Runner({ idx, sessionId, targetId, threshold, qpc, quickRetest, reviewI
         <div>
           <p className="label-mono">Tracing back from {target?.name}</p>
           <h1 className="mt-1 text-2xl font-bold">{concept.name}</h1>
-          <p className="mt-0.5 font-mono text-xs text-muted-fg">{idx.curriculum.subjects[0]?.name} · Semester {concept.semester}</p>
+          <p className="mt-0.5 font-mono text-xs text-muted-fg">{idx.curriculum.subjects.find((subject) => subject.id === concept.subjectId)?.name ?? "Subject"} · Semester {concept.semester}</p>
         </div>
         <button className="btn-ghost !px-2.5" aria-label="Exit diagnosis" onClick={() => setExitOpen(true)}><X className="h-5 w-5" /></button>
       </div>

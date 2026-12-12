@@ -12,10 +12,14 @@ const KnowledgeGraph = lazy(() => import("@/components/graph/KnowledgeGraph").th
 import { GlassCard } from "@/components/ui/primitives";
 
 /** Public, static curriculum for marketing previews. Contains no student data. */
+const previewSubjects = curriculumJson.subjects;
+const previewSubjectId = previewSubjects[0]?.slug;
+if (!previewSubjectId) throw new Error("Public curriculum preview must define at least one subject");
+const previewConcepts = curriculumJson.concepts.filter((concept) => ("subject" in concept && typeof concept.subject === "string" ? concept.subject : previewSubjectId) === previewSubjectId);
 const previewIdx = indexCurriculum({
-  subjects: [],
-  concepts: curriculumJson.concepts.map((c): Concept => ({
-    id: c.slug, subjectId: "ds", slug: c.slug, name: c.name, description: c.description, semester: c.semester, difficulty: c.difficulty,
+  subjects: previewSubjects.map((subject) => ({ id: subject.slug, slug: subject.slug, name: subject.name, branch: subject.branch, description: subject.description })),
+  concepts: previewConcepts.map((c): Concept => ({
+    id: c.slug, subjectId: "subject" in c && typeof c.subject === "string" ? c.subject : previewSubjectId, slug: c.slug, name: c.name, description: c.description, semester: c.semester, difficulty: c.difficulty,
     objectives: c.objectives, prerequisites: c.prerequisites, resources: [],
   })),
 });
@@ -39,6 +43,41 @@ function GraphPreview({ height }: { height: string }) {
       </Suspense>
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2"><GraphLegend /><span className="font-mono text-[11px] text-muted-fg">Illustrative example, not real student data</span></div>
     </div>
+  );
+}
+
+function DemoWalkthrough() {
+  const [step, setStep] = useState(0);
+  const steps = [
+    {
+      title: "Start with the concept that feels hard",
+      text: "Choose AVL Trees. StackTrace looks at the concepts it depends on instead of giving you another AVL tutorial.",
+      action: "Trace the prerequisites",
+    },
+    {
+      title: "Follow one prerequisite branch",
+      text: "AVL Trees → Binary Search Trees → Binary Trees → Trees → Linked Lists → Pointers. Each link represents a concept worth checking.",
+      action: "See the example result",
+    },
+    {
+      title: "Study the likely gap first",
+      text: "In this illustrative example, the AVL check passes but Pointers needs work. The report calls Pointers a likely root cause and suggests it as the next study step.",
+      action: "Start over",
+    },
+  ];
+  const current = steps[step];
+  return (
+    <GlassCard className="mt-4 text-left">
+      <p className="label-mono text-brand">60-second walkthrough · illustrative, not student data</p>
+      <h2 className="mt-2 text-lg font-semibold">{current.title}</h2>
+      <p className="mt-2 text-sm text-muted-fg" aria-live="polite">{current.text}</p>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+        <span className="font-mono text-xs text-muted-fg">Step {step + 1} of {steps.length}</span>
+        <button className="btn-outline" onClick={() => setStep(step === steps.length - 1 ? 0 : step + 1)}>
+          {current.action} <ArrowRight className="h-4 w-4" />
+        </button>
+      </div>
+    </GlassCard>
   );
 }
 
@@ -67,11 +106,20 @@ export function LandingPage() {
           </div>
         </div>
         <div className="relative mx-auto max-w-5xl px-4"><GlassCard className="!p-3"><GraphPreview height="clamp(230px, 32vh, 310px)" /></GlassCard></div>
+        <div className="relative mx-auto max-w-3xl px-4"><DemoWalkthrough /></div>
       </section>
 
       <section className="mx-auto mt-24 grid max-w-6xl gap-6 px-4 md:grid-cols-2">
         <GlassCard><p className="label-mono text-alert">The problem</p><h2 className="mt-2 text-2xl font-bold">You keep studying the symptom.</h2><p className="mt-3 text-muted-fg">"I understand the lecture but can't implement it." "I passed the earlier subject but something is still missing." Most platforms hand you more content on the topic you're stuck on, even when the real gap is two levels down.</p></GlassCard>
         <GlassCard><p className="label-mono text-brand">The StackTrace approach</p><h2 className="mt-2 text-2xl font-bold">Treat knowledge as a dependency graph.</h2><p className="mt-3 text-muted-fg">Every concept has prerequisites. StackTrace traverses them backwards, checks each with a short quiz, and reports the deepest weak foundation as the most likely root cause, with an explanation.</p></GlassCard>
+      </section>
+
+      <section className="mx-auto mt-12 max-w-4xl px-4">
+        <GlassCard>
+          <p className="label-mono">Who it is for</p>
+          <h2 className="mt-2 text-2xl font-bold">For CS students learning one concept on top of another.</h2>
+          <p className="mt-3 text-muted-fg">Use it when lectures, coding practice or exam revision keep exposing the same gap. Pick your branch and semester during onboarding, then diagnose a topic from Data Structures, DBMS or Operating Systems.</p>
+        </GlassCard>
       </section>
 
       <section id="how-it-works" className="mx-auto mt-24 max-w-6xl scroll-mt-24 px-4">
@@ -107,7 +155,7 @@ export function LandingPage() {
 
       <section className="mx-auto mt-24 max-w-6xl px-4">
         <div className="grid gap-4 sm:grid-cols-3">
-          {[["17", "concepts in the starter Data Structures curriculum"], ["51", "original diagnostic questions with explanations"], ["0.7", "default mastery threshold, configurable"]].map(([n, l]) => (
+          {[[String(curriculumJson.concepts.length), "concepts across three starter CS subjects"], [String(curriculumJson.questions.length), "original diagnostic questions with explanations"], ["0.7", "default mastery threshold, configurable"]].map(([n, l]) => (
             <GlassCard key={l} className="text-center"><p className="font-display text-4xl font-bold text-brand">{n}</p><p className="mt-1 text-sm text-muted-fg">{l}</p></GlassCard>
           ))}
         </div>
@@ -151,7 +199,7 @@ export function AboutPage() {
       <p className="label-mono">About</p><h1 className="mt-2 text-4xl font-bold">A debugger for human understanding</h1>
       <div className="mt-6 space-y-4 text-muted-fg">
         <p>Computer Science is cumulative. A student who struggles with AVL Trees may really be missing Pointers, two or three prerequisites down. StackTrace models the curriculum as a directed acyclic graph and investigates that chain instead of recommending more material on the symptom.</p>
-        <p>The first release covers Data Structures for CSE. The prerequisite graph is manually curated and the questions are original. It is a starting point, not a claim to cover a full B.Tech syllabus.</p>
+        <p>The current curriculum covers selected topics in Data Structures, Database Management Systems and Operating Systems for CSE. The prerequisite graph is manually curated and the questions are original. It is a starting point, not a claim to cover a full B.Tech syllabus.</p>
       </div>
       <GlassCard className="mt-8">
         <h2 className="text-lg font-semibold">Honest limitations</h2>

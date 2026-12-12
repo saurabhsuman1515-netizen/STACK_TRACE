@@ -13,7 +13,11 @@ import type {
 } from "./types";
 
 const KEY = "stacktrace-demo-v1";
-const SUBJECT_ID = curriculumJson.subject.slug;
+const subjects = curriculumJson.subjects;
+const defaultSubjectId = subjects[0]?.slug;
+if (!defaultSubjectId) throw new Error("Demo curriculum must define at least one subject");
+const subjectForConcept = (concept: (typeof curriculumJson.concepts)[number]) =>
+  "subject" in concept && typeof concept.subject === "string" ? concept.subject : defaultSubjectId;
 
 interface StoredAnswer extends AnswerRow { questionId: string; selected: number; difficulty: number }
 interface DemoDB {
@@ -48,7 +52,7 @@ const shareToken = () => {
 };
 
 const concepts: Concept[] = curriculumJson.concepts.map((c) => ({
-  id: c.slug, subjectId: SUBJECT_ID, slug: c.slug, name: c.name, description: c.description,
+  id: c.slug, subjectId: subjectForConcept(c), slug: c.slug, name: c.name, description: c.description,
   semester: c.semester, difficulty: c.difficulty, objectives: c.objectives, prerequisites: c.prerequisites,
   resources: c.resource ? [{ title: c.resource.title, url: c.resource.url, kind: "reference" }] : [],
 }));
@@ -60,8 +64,10 @@ export function createDemoRepo(): Repository {
     mode: "demo",
 
     async getCurriculum(): Promise<Curriculum> {
-      const s = curriculumJson.subject;
-      return { subjects: [{ id: SUBJECT_ID, slug: s.slug, name: s.name, branch: s.branch, description: s.description }], concepts };
+      return {
+        subjects: subjects.map((s) => ({ id: s.slug, slug: s.slug, name: s.name, branch: s.branch, description: s.description })),
+        concepts,
+      };
     },
 
     async getQuestions(conceptIds): Promise<PublicQuestion[]> {
@@ -112,7 +118,7 @@ export function createDemoRepo(): Repository {
       const db = load();
       const id = uid();
       db.sessions.unshift({
-        id, subjectId: SUBJECT_ID, targetConceptId: target, status: "in_progress",
+        id, subjectId: concepts.find((concept) => concept.id === target)!.subjectId, targetConceptId: target, status: "in_progress",
         threshold: Math.max(0.05, Math.min(0.99, threshold)), questionsPerConcept: Math.max(1, Math.min(5, qpc)),
         rootCauseIds: [], summary: {}, startedAt: new Date().toISOString(), completedAt: null,
       });

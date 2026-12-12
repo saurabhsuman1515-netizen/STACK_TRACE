@@ -2,6 +2,22 @@ import { beforeEach, describe, expect, it } from "vitest";
 import curriculum from "../../../data/curriculum.json";
 import { createDemoRepo } from "./demoRepo";
 
+describe("demo curriculum", () => {
+  it("serves all subjects and assigns new sessions to the selected concept's subject", async () => {
+    const repo = createDemoRepo();
+    const curriculumData = await repo.getCurriculum();
+    expect(curriculumData.subjects.map((subject) => subject.id)).toEqual([
+      "data-structures", "dbms", "operating-systems",
+    ]);
+    expect(curriculumData.concepts.find((concept) => concept.id === "db-indexing")?.subjectId).toBe("dbms");
+    expect(curriculumData.concepts.find((concept) => concept.id === "cpu-scheduling")?.subjectId).toBe("operating-systems");
+
+    const sessionId = await repo.startSession("cpu-scheduling", 0.7, 3);
+    await expect(repo.getSession(sessionId)).resolves.toMatchObject({ subjectId: "operating-systems" });
+    await expect(repo.getQuestions(["cpu-scheduling"])).resolves.toHaveLength(8);
+  });
+});
+
 describe("demo review schedule", () => {
   beforeEach(() => localStorage.clear());
 
