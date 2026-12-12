@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { progressionBySession, sessionScore, weeklyActivity } from "./analytics";
-import type { AnswerRow, MasteryHistoryRow } from "./data/types";
+import { progressionBySession, sessionScore, studyRhythm, weeklyActivity } from "./analytics";
+import type { AnswerRow, LearningPath, MasteryHistoryRow } from "./data/types";
 
 const h = (sessionId: string, conceptId: string, mastery: number, status: MasteryHistoryRow["status"], at: string): MasteryHistoryRow => ({ sessionId, conceptId, mastery, status, updatedAt: at });
 
@@ -40,5 +40,22 @@ describe("sessionScore", () => {
       { sessionId: "y", conceptId: "c", isCorrect: true, answeredAt: "2026-01-01" },
     ];
     expect(sessionScore(rows, "x")).toEqual({ correct: 1, total: 2 });
+  });
+});
+
+describe("studyRhythm", () => {
+  it("counts unique days with answers or completed path items without inventing activity", () => {
+    const now = new Date(2026, 3, 10, 12);
+    const answers: AnswerRow[] = [
+      { sessionId: "s1", conceptId: "c1", isCorrect: true, answeredAt: new Date(2026, 3, 10, 9).toISOString() },
+      { sessionId: "s1", conceptId: "c2", isCorrect: false, answeredAt: new Date(2026, 3, 10, 10).toISOString() },
+      { sessionId: "s2", conceptId: "c1", isCorrect: true, answeredAt: new Date(2026, 3, 9, 9).toISOString() },
+    ];
+    const paths: LearningPath[] = [{
+      id: "p1", sessionId: null, targetConceptId: "c1", createdAt: "",
+      items: [{ id: "i1", conceptId: "c1", position: 0, completed: true, completedAt: new Date(2026, 3, 8, 9).toISOString() }],
+    }];
+    expect(studyRhythm(answers, paths, now)).toEqual({ activeDaysThisWeek: 3, weeklyGoal: 3, currentStreak: 3 });
+    expect(studyRhythm([], [], now)).toEqual({ activeDaysThisWeek: 0, weeklyGoal: 3, currentStreak: 0 });
   });
 });

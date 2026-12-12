@@ -62,6 +62,14 @@ describe("adaptive question selection", () => {
     expect(s.assessed["c-basics"]).toBeDefined();
     expect(s.finished).toBe(true);
   });
+
+  it("can run a fixed three-question retest without tracing prerequisites", () => {
+    let s = createSession(graph, "avl-trees", bank, { questionsPerConcept: 3, adaptiveStopping: false, tracePrerequisites: false });
+    for (let i = 0; i < 3; i++) s = recordAnswer(graph, s, bank, currentQuestion(s)!.id, false);
+    expect(s.answers).toHaveLength(3);
+    expect(s.finished).toBe(true);
+    expect(Object.keys(s.assessed)).toEqual(["avl-trees"]);
+  });
 });
 
 describe("backward traversal", () => {

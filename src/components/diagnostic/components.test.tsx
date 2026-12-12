@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
+import { ToastProvider } from "@/context/ToastContext";
 import { QuestionCard } from "./QuestionCard";
 import { RootCauseReveal } from "./RootCauseReveal";
 import { ErrorBoundary } from "@/components/ui/primitives";
@@ -58,29 +60,37 @@ describe("RootCauseReveal", () => {
   });
   const bank: QuestionBank = {};
   for (const c of curriculumJson.concepts) bank[c.slug] = [1, 2, 3].map((d) => ({ id: `${c.slug}:${d}`, conceptId: c.slug, difficulty: d }));
+  const renderReport = (ui: React.ReactNode) => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+    return render(<QueryClientProvider client={client}><ToastProvider><MemoryRouter>{ui}</MemoryRouter></ToastProvider></QueryClientProvider>);
+  };
 
   it("names the root cause, the chain and hedges the claim", () => {
     const known = ["c-basics", "variables-types", "functions", "recursion"];
     const { result } = runSimulation(idx.graph, "avl-trees", bank, (qq) => known.includes(qq.conceptId));
-    render(<MemoryRouter><RootCauseReveal idx={idx} result={result} pathId="p1" /></MemoryRouter>);
+    renderReport(<RootCauseReveal idx={idx} result={result} pathId="p1" path={{
+      id: "p1", sessionId: "s1", targetConceptId: "avl-trees", createdAt: "",
+      items: [{ id: "i1", conceptId: "pointers", position: 0, completed: false, completedAt: null }],
+    }} />);
     expect(screen.getByText("Your StackTrace is ready.")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Pointers" })).toBeInTheDocument();
+    expect(screen.getAllByRole("heading", { name: "Pointers" }).length).toBeGreaterThan(0);
     expect(screen.getByText(/not a guaranteed cause/i)).toBeInTheDocument();
     expect(screen.getAllByText(/confidence/i).length).toBeGreaterThan(0);
+    expect(screen.getByText("Next action")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Start Fixing My Foundation/ })).toHaveAttribute("href", "/learning-path/p1");
     expect(screen.getAllByRole("listitem").length).toBeGreaterThan(5);
   });
 
   it("does not invent a root cause when the target is passed", () => {
     const { result } = runSimulation(idx.graph, "avl-trees", bank, () => true);
-    render(<MemoryRouter><RootCauseReveal idx={idx} result={result} /></MemoryRouter>);
+    renderReport(<RootCauseReveal idx={idx} result={result} />);
     expect(screen.queryByText(/Most likely root cause/)).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Start Fixing/ })).not.toBeInTheDocument();
   });
 
   it("offers a useful next step when the question bank is empty", () => {
     const { result } = runSimulation(idx.graph, "avl-trees", {}, () => false);
-    render(<MemoryRouter><RootCauseReveal idx={idx} result={result} pathId="p-empty" /></MemoryRouter>);
+    renderReport(<RootCauseReveal idx={idx} result={result} pathId="p-empty" />);
     expect(screen.getByText("No diagnosis available")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "View the suggested path" })).toHaveAttribute("href", "/learning-path/p-empty");
   });

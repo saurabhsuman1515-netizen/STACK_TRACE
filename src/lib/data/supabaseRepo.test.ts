@@ -104,6 +104,51 @@ describe("Supabase repository integration", () => {
     expect(reportRequests).toBe(1);
   });
 
+  it("reads only due reviews and marks them completed through the repository", async () => {
+    const dueBefore = "2026-04-10T23:59:59.999Z";
+    const fetcher = vi.fn<typeof fetch>(async (input, init) => {
+      const url = new URL(typeof input === "string" ? input : input instanceof Request ? input.url : input.toString());
+      expect(url.pathname).toBe("/rest/v1/review_schedule");
+      if (init?.method === "PATCH") {
+        expect(JSON.parse(String(init.body))).toHaveProperty("completed_at");
+        expect(url.searchParams.get("id")).toBe("eq.review-1");
+        return new Response(null, { status: 204 });
+      }
+      expect(url.searchParams.get("user_id")).toBe("eq.user-1");
+      expect(url.searchParams.get("completed_at")).toBe("is.null");
+      expect(url.searchParams.get("due_at")).toBe(`lte.${dueBefore}`);
+      expect(url.searchParams.get("order")).toBe("due_at.asc");
+      return response([{ id: "review-1", concept_id: "concept-1", interval_days: 3, due_at: dueBefore, completed_at: null }]);
+    });
+    const repo = makeRepo(fetcher);
+
+    await expect(repo.getDueReviews("user-1", dueBefore)).resolves.toEqual([{
+      id: "review-1", conceptId: "concept-1", intervalDays: 3, dueAt: dueBefore, completedAt: null,
+    }]);
+    await repo.completeReview("review-1");
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
+  it("uses only the report-sharing RPCs and returns the shared report snapshot", async () => {
+    const snapshot = { result: { targetId: "concept-1" }, conceptNames: { "concept-1": "Pointers" } };
+    const fetcher = vi.fn<typeof fetch>(async (input, init) => {
+      const url = new URL(typeof input === "string" ? input : input instanceof Request ? input.url : input.toString());
+      expect(url.pathname).toMatch(/^\/rest\/v1\/rpc\/(get_report_share_status|create_shared_report|revoke_shared_report|get_shared_report)$/);
+      if (url.pathname.endsWith("/get_report_share_status")) return response(true);
+      if (url.pathname.endsWith("/create_shared_report")) return response("unguessable-token");
+      if (url.pathname.endsWith("/revoke_shared_report")) return new Response(null, { status: 204 });
+      expect(JSON.parse(String(init?.body))).toEqual({ p_token: "unguessable-token" });
+      return response(snapshot);
+    });
+    const repo = makeRepo(fetcher);
+
+    await expect(repo.getReportShareStatus("session-1")).resolves.toBe(true);
+    await expect(repo.createSharedReport("session-1")).resolves.toBe("unguessable-token");
+    await repo.revokeSharedReport("session-1");
+    await expect(repo.getSharedReport("unguessable-token")).resolves.toEqual(snapshot);
+    expect(fetcher).toHaveBeenCalledTimes(4);
+  });
+
   it("surfaces PostgREST errors instead of returning success-shaped data", async () => {
     const fetcher = vi.fn<typeof fetch>(async () => response({ message: "permission denied" }, 403));
     const repo = makeRepo(fetcher);

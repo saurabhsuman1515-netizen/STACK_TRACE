@@ -1,16 +1,24 @@
 import { motion } from "framer-motion";
 import { ArrowRight, Info } from "lucide-react";
 import { Link } from "react-router-dom";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { repo, type LearningPath } from "@/lib/data";
 import type { CurriculumIndex } from "@/lib/curriculum";
 import type { DiagnosisResult, MasteryStatus } from "@/lib/diagnostic/engine";
 import { statusFor, DEFAULT_CONFIG } from "@/lib/diagnostic/engine";
 import { GlassCard, StatusBadge } from "@/components/ui/primitives";
 import { cn, pct } from "@/lib/utils";
+import { RetestButton } from "./RetestButton";
+import { useToast } from "@/context/ToastContext";
+import { ShareReportControls } from "./ShareReportControls";
 
 interface Props {
   idx: CurriculumIndex;
   result: DiagnosisResult;
   pathId?: string | null;
+  path?: LearningPath | null;
+  sessionId?: string;
 }
 
 function chipTone(status: MasteryStatus, isRoot: boolean) {
@@ -26,7 +34,7 @@ function primaryRoot(result: DiagnosisResult): string | undefined {
   return [...result.rootCauses].sort((a, b) => (result.chains[b]?.length ?? 0) - (result.chains[a]?.length ?? 0) || a.localeCompare(b))[0];
 }
 
-export function RootCauseReveal({ idx, result, pathId }: Props) {
+export function RootCauseReveal({ idx, result, pathId, path, sessionId }: Props) {
   const name = (id: string) => idx.byId.get(id)?.name ?? "Unknown";
   const target = idx.byId.get(result.targetId);
   const masteryOf = new Map(result.assessed.map((a) => [a.conceptId, a.mastery]));
@@ -149,7 +157,52 @@ export function RootCauseReveal({ idx, result, pathId }: Props) {
           <Link to="/knowledge-map" className="btn-outline">See knowledge map</Link>
         </div>
       )}
+      {!result.targetPassed && pathId && path && <NextActionCard idx={idx} path={path} />}
+      {sessionId && <ShareReportControls sessionId={sessionId} />}
       {result.targetPassed && <Link to="/diagnose" className="btn-primary">Diagnose another concept</Link>}
     </div>
+  );
+}
+
+function NextActionCard({ idx, path }: { idx: CurriculumIndex; path: LearningPath }) {
+  const qc = useQueryClient();
+  const toast = useToast();
+  const [completedConceptId, setCompletedConceptId] = useState<string | null>(null);
+  const next = path.items.find((item) => !item.completed);
+  const concept = next ? idx.byId.get(next.conceptId) : undefined;
+  const markDone = useMutation({
+    mutationFn: () => next ? repo.setPathItemCompleted(next.id, true) : Promise.resolve(),
+    onSuccess: async () => {
+      if (concept) setCompletedConceptId(concept.id);
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["path", path.id] }),
+        qc.invalidateQueries({ queryKey: ["paths"] }),
+      ]);
+    },
+    onError: () => toast.show("Couldn't mark this concept done. Check your connection and try again.", "error"),
+  });
+
+  if (completedConceptId) {
+    const completedConcept = idx.byId.get(completedConceptId);
+    return (
+      <GlassCard className="border-mastered/40">
+        <p className="label-mono text-mastered">Marked done</p>
+        <h2 className="mt-1 text-lg font-semibold">Re-test this concept</h2>
+        {completedConcept && <RetestButton conceptId={completedConcept.id} conceptName={completedConcept.name} pathId={path.id} />}
+      </GlassCard>
+    );
+  }
+  if (!concept || !next) return null;
+  const resource = concept.resources[0];
+  return (
+    <GlassCard className="border-brand/40">
+      <p className="label-mono text-brand">Next action</p>
+      <h2 className="mt-1 text-xl font-semibold">{concept.name}</h2>
+      <p className="mt-1 text-sm text-muted-fg">The next prerequisite in your path is the most useful place to focus now.</p>
+      {resource && <a className="mt-3 inline-flex text-sm text-brand hover:underline" href={resource.url} target="_blank" rel="noreferrer noopener">{resource.title}</a>}
+      <button className="btn-primary mt-4" disabled={markDone.isPending} onClick={() => markDone.mutate()}>
+        {markDone.isPending ? "Saving…" : "Mark done"}
+      </button>
+    </GlassCard>
   );
 }

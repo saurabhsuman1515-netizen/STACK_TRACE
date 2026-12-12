@@ -43,3 +43,7 @@ export function useLearningPaths() {
   const uid = useUserId();
   return useQuery({ queryKey: ["paths", uid], queryFn: () => repo.listLearningPaths(), enabled: !!uid });
 }
+export function useDueReviews(dueBefore: string) {
+  const uid = useUserId();
+  return useQuery({ queryKey: ["due-reviews", uid, dueBefore], queryFn: () => repo.getDueReviews(uid, dueBefore), enabled: !!uid });
+}

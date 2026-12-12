@@ -20,12 +20,18 @@ export interface EngineConfig {
   shakyThreshold: number;
   /** Maximum questions asked per concept (1 to 5). */
   questionsPerConcept: number;
+  /** Stop when two consecutive answers agree. */
+  adaptiveStopping: boolean;
+  /** Expand backward to prerequisites when a concept is weak. */
+  tracePrerequisites: boolean;
 }
 
 export const DEFAULT_CONFIG: EngineConfig = {
   masteryThreshold: 0.7,
   shakyThreshold: 0.5,
   questionsPerConcept: 3,
+  adaptiveStopping: true,
+  tracePrerequisites: true,
 };
 
 export type MasteryStatus = "mastered" | "shaky" | "gap" | "unassessed";
@@ -212,7 +218,7 @@ export function recordAnswer(
   const conceptId = state.currentConceptId;
   const conceptAnswers = answers.filter((a) => a.conceptId === conceptId);
   const lastTwo = conceptAnswers.slice(-2);
-  const verdictClear = lastTwo.length === 2 && lastTwo[0].correct === lastTwo[1].correct;
+  const verdictClear = state.config.adaptiveStopping && lastTwo.length === 2 && lastTwo[0].correct === lastTwo[1].correct;
   const excluded = new Set([...state.recentQuestionIds, ...answers.map((a) => a.questionId)]);
   const nextQuestion = conceptAnswers.length < state.config.questionsPerConcept && !verdictClear
     ? pickAdaptiveQuestion(bank[conceptId] ?? [], excluded, conceptAnswers[conceptAnswers.length - 1])
@@ -228,7 +234,7 @@ export function recordAnswer(
     visited: [...next.visited],
     queue: [...next.queue],
   };
-  if (mastery < next.config.masteryThreshold) enqueuePrereqs(graph, next, conceptId);
+  if (next.config.tracePrerequisites && mastery < next.config.masteryThreshold) enqueuePrereqs(graph, next, conceptId);
   return advance(graph, next, bank);
 }
 

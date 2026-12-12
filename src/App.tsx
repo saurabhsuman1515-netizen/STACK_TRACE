@@ -13,6 +13,7 @@ import DiagnoseSessionPage from "@/pages/DiagnoseSessionPage";
 import LearningPathPage from "@/pages/LearningPathPage";
 import { SubjectDetailPage, SubjectsPage } from "@/pages/SubjectsPages";
 import HistoryPage from "@/pages/HistoryPage";
+import SharedReportPage from "@/pages/SharedReportPage";
 
 // The graph library is large, so the map page is loaded on demand.
 const KnowledgeMapPage = lazy(() => import("@/pages/KnowledgeMapPage"));
@@ -29,6 +30,7 @@ export default function App() {
               <Route path="/" element={<LandingPage />} />
               <Route path="/about" element={<AboutPage />} />
               <Route path="/features" element={<FeaturesPage />} />
+              <Route path="/share/:token" element={<SharedReportPage />} />
             </Route>
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />

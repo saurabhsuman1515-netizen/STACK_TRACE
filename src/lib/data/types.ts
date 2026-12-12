@@ -116,6 +116,19 @@ export interface LearningPath {
   items: PathItem[];
 }
 
+export interface ReviewRecord {
+  id: string;
+  conceptId: string;
+  intervalDays: 3 | 7 | 21;
+  dueAt: string;
+  completedAt: string | null;
+}
+
+export interface SharedReportSnapshot {
+  result: import("../diagnostic/engine").DiagnosisResult;
+  conceptNames: Record<string, string>;
+}
+
 /** Everything the app needs from a backend. Implemented for Supabase and for local demo mode. */
 export interface Repository {
   readonly mode: "supabase" | "demo";
@@ -145,4 +158,10 @@ export interface Repository {
   getLearningPath(pathId: string): Promise<LearningPath | null>;
   listLearningPaths(): Promise<LearningPath[]>;
   setPathItemCompleted(itemId: string, completed: boolean): Promise<void>;
+  getDueReviews(userId: string, dueBefore: string): Promise<ReviewRecord[]>;
+  completeReview(reviewId: string): Promise<void>;
+  getReportShareStatus(sessionId: string): Promise<boolean>;
+  createSharedReport(sessionId: string): Promise<string>;
+  revokeSharedReport(sessionId: string): Promise<void>;
+  getSharedReport(token: string): Promise<SharedReportSnapshot | null>;
 }

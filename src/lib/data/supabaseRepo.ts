@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type {
   AnswerResult, AnswerRow, Concept, Curriculum, LearningPath, MasteryHistoryRow, MasteryRecord, Profile,
-  ProfilePatch, PublicQuestion, Repository, SessionRow, SessionSummary, Subject,
+  ProfilePatch, PublicQuestion, Repository, ReviewRecord, SessionRow, SessionSummary, SharedReportSnapshot, Subject,
 } from "./types";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -194,6 +194,42 @@ export function createSupabaseRepo(sb: SupabaseClient): Repository {
 
     async setPathItemCompleted(itemId, completed) {
       unwrap(await sb.from("learning_path_items").update({ completed, completed_at: completed ? new Date().toISOString() : null }).eq("id", itemId));
+    },
+
+    async getDueReviews(userId, dueBefore): Promise<ReviewRecord[]> {
+      const rows = unwrap<any[]>(await sb.from("review_schedule")
+        .select("id, concept_id, interval_days, due_at, completed_at")
+        .eq("user_id", userId)
+        .is("completed_at", null)
+        .lte("due_at", dueBefore)
+        .order("due_at"));
+      return rows.map((row) => ({
+        id: row.id,
+        conceptId: row.concept_id,
+        intervalDays: row.interval_days,
+        dueAt: row.due_at,
+        completedAt: row.completed_at,
+      }));
+    },
+
+    async completeReview(reviewId) {
+      unwrap(await sb.from("review_schedule").update({ completed_at: new Date().toISOString() }).eq("id", reviewId));
+    },
+
+    async getReportShareStatus(sessionId) {
+      return unwrap<boolean>(await sb.rpc("get_report_share_status", { p_session: sessionId }));
+    },
+
+    async createSharedReport(sessionId) {
+      return unwrap<string>(await sb.rpc("create_shared_report", { p_session: sessionId }));
+    },
+
+    async revokeSharedReport(sessionId) {
+      unwrap(await sb.rpc("revoke_shared_report", { p_session: sessionId }));
+    },
+
+    async getSharedReport(token) {
+      return unwrap<SharedReportSnapshot | null>(await sb.rpc("get_shared_report", { p_token: token }));
     },
   };
 }

@@ -1,4 +1,4 @@
-import type { AnswerRow, MasteryHistoryRow } from "./data/types";
+import type { AnswerRow, LearningPath, MasteryHistoryRow } from "./data/types";
 import { weekKey } from "./utils";
 
 export interface ProgressionPoint {
@@ -55,4 +55,41 @@ export function sessionScore(answers: AnswerRow[], sessionId: string): { correct
   const rows = answers.filter((a) => a.sessionId === sessionId);
   if (!rows.length) return null;
   return { correct: rows.filter((r) => r.isCorrect).length, total: rows.length };
+}
+
+export interface StudyRhythm {
+  activeDaysThisWeek: number;
+  weeklyGoal: number;
+  currentStreak: number;
+}
+
+function localDayKey(date: Date): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+/** Counts distinct local calendar days with an answer or completed path item. */
+export function studyRhythm(answers: AnswerRow[], paths: LearningPath[], now = new Date(), weeklyGoal = 3): StudyRhythm {
+  const activeDays = new Set<string>();
+  for (const answer of answers) activeDays.add(localDayKey(new Date(answer.answeredAt)));
+  for (const path of paths) {
+    for (const item of path.items) {
+      if (item.completedAt) activeDays.add(localDayKey(new Date(item.completedAt)));
+    }
+  }
+
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  let activeDaysThisWeek = 0;
+  let currentStreak = 0;
+  for (let daysAgo = 0; daysAgo < 7; daysAgo++) {
+    const day = new Date(today);
+    day.setDate(today.getDate() - daysAgo);
+    if (activeDays.has(localDayKey(day))) activeDaysThisWeek++;
+  }
+  for (let daysAgo = 0; ; daysAgo++) {
+    const day = new Date(today);
+    day.setDate(today.getDate() - daysAgo);
+    if (!activeDays.has(localDayKey(day))) break;
+    currentStreak++;
+  }
+  return { activeDaysThisWeek, weeklyGoal, currentStreak };
 }

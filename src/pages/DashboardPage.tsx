@@ -4,10 +4,10 @@ import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YA
 import { ArrowRight, Activity, AlertTriangle, CheckCircle2, Stethoscope, TrendingUp } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { sampleMastery } from "@/lib/curriculum";
-import { weeklyActivity } from "@/lib/analytics";
-import { useAnswers, useCurriculum, useLearningPaths, useMastery, useProfile, useSessions } from "@/hooks/useData";
+import { useAnswers, useCurriculum, useDueReviews, useLearningPaths, useMastery, useProfile, useSessions } from "@/hooks/useData";
 import { EmptyState, ErrorState, GlassCard, PageSkeleton, ProgressBar, StatusBadge } from "@/components/ui/primitives";
 import { formatDate } from "@/lib/utils";
+import { studyRhythm, weeklyActivity } from "@/lib/analytics";
 
 function Stat({ label, value, icon, tone }: { label: string; value: number; icon: React.ReactNode; tone: string }) {
   return (
@@ -27,14 +27,21 @@ export default function DashboardPage() {
   const answers = useAnswers();
   const paths = useLearningPaths();
   const [sample, setSample] = useState(false);
+  const dueBefore = useMemo(() => {
+    const endOfToday = new Date();
+    endOfToday.setHours(23, 59, 59, 999);
+    return endOfToday.toISOString();
+  }, []);
+  const reviews = useDueReviews(dueBefore);
 
   const records = useMemo(() => (sample && idx ? sampleMastery(idx) : mastery.data ?? []), [sample, idx, mastery.data]);
   const weekly = useMemo(() => weeklyActivity(answers.data ?? []), [answers.data]);
+  const rhythm = useMemo(() => studyRhythm(answers.data ?? [], paths.data ?? []), [answers.data, paths.data]);
 
-  if (isLoading || profile.isLoading || mastery.isLoading || sessions.isLoading || answers.isLoading || paths.isLoading) return <PageSkeleton />;
+  if (isLoading || profile.isLoading || mastery.isLoading || sessions.isLoading || answers.isLoading || paths.isLoading || reviews.isLoading) return <PageSkeleton />;
   if (error || !idx) return <ErrorState message="Couldn't load your dashboard. Check your connection and try again." onRetry={() => refetch()} />;
-  if (profile.isError || mastery.isError || sessions.isError || answers.isError || paths.isError) {
-    return <ErrorState message="Some dashboard data couldn't be loaded. Check your connection and try again." onRetry={() => { profile.refetch(); mastery.refetch(); sessions.refetch(); answers.refetch(); paths.refetch(); }} />;
+  if (profile.isError || mastery.isError || sessions.isError || answers.isError || paths.isError || reviews.isError) {
+    return <ErrorState message="Some dashboard data couldn't be loaded. Check your connection and try again." onRetry={() => { profile.refetch(); mastery.refetch(); sessions.refetch(); answers.refetch(); paths.refetch(); reviews.refetch(); }} />;
   }
 
   const total = idx.curriculum.concepts.length;
@@ -99,6 +106,35 @@ export default function DashboardPage() {
             <p className="font-mono text-xs text-muted-fg">{total - assessed.size} of {total} not yet assessed</p>
           </div>
           <Link to="/knowledge-map" className="btn-outline mt-4 w-full">Open knowledge map</Link>
+        </GlassCard>
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <GlassCard>
+          <h2 className="text-lg font-semibold">Due today</h2>
+          {(reviews.data ?? []).length === 0 ? (
+            <div className="mt-3"><EmptyState title="No reviews due today" description="Your scheduled concept reviews will appear here when they are due." /></div>
+          ) : (
+            <ul className="mt-3 divide-y hairline">
+              {(reviews.data ?? []).map((review) => (
+                <li key={review.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                  <span><span className="block font-medium">{idx.byId.get(review.conceptId)?.name ?? "Concept review"}</span><span className="text-xs text-muted-fg">{review.intervalDays}-day review</span></span>
+                  <Link to={`/diagnose?concept=${review.conceptId}&review=${review.id}`} className="btn-outline">Review now</Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </GlassCard>
+
+        <GlassCard>
+          <h2 className="text-lg font-semibold">Study rhythm</h2>
+          <p className="mt-1 text-sm text-muted-fg">{rhythm.currentStreak
+            ? `${rhythm.currentStreak} consecutive study day${rhythm.currentStreak === 1 ? "" : "s"} through today`
+            : "No study activity yet today"}</p>
+          <div className="mt-4">
+            <ProgressBar value={Math.min(1, rhythm.activeDaysThisWeek / rhythm.weeklyGoal)} label={`Weekly goal: ${rhythm.activeDaysThisWeek} of ${rhythm.weeklyGoal} study days in the past 7 days`} tone="green" />
+          </div>
+          <p className="mt-2 text-xs text-muted-fg">A study day means at least one answered quiz question or a completed path item. No activity is inferred.</p>
         </GlassCard>
       </div>
 

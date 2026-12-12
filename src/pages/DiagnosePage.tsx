@@ -17,6 +17,7 @@ export default function DiagnosePage() {
   const qc = useQueryClient();
   const toast = useToast();
   const [params] = useSearchParams();
+  const reviewId = params.get("review");
   const [subjectId, setSubjectId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [targetId, setTargetId] = useState<string | null>(params.get("concept"));
@@ -44,7 +45,7 @@ export default function DiagnosePage() {
     try {
       const id = await repo.startSession(target.id, DEFAULT_CONFIG.masteryThreshold, DEFAULT_CONFIG.questionsPerConcept);
       await qc.invalidateQueries({ queryKey: ["sessions"] });
-      navigate(`/diagnose/${id}`);
+      navigate(`/diagnose/${id}${reviewId ? `?review=${encodeURIComponent(reviewId)}` : ""}`);
     } catch {
       toast.show("Couldn't start the diagnosis. Check your connection and try again.", "error");
       setStarting(false);

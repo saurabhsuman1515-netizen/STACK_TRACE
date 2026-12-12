@@ -8,6 +8,7 @@ import { useCurriculum, useMastery } from "@/hooks/useData";
 import { useToast } from "@/context/ToastContext";
 import { ErrorState, GlassCard, PageSkeleton, ProgressBar, StatusBadge } from "@/components/ui/primitives";
 import { cn } from "@/lib/utils";
+import { RetestButton } from "@/components/diagnostic/RetestButton";
 
 export default function LearningPathPage() {
   const { id = "" } = useParams();
@@ -93,6 +94,11 @@ export default function LearningPathPage() {
                       <div className="flex flex-wrap gap-2">
                         <Link to={`/diagnose?concept=${c.id}`} className="btn-outline">Practice: take a quick check</Link>
                       </div>
+                    </div>
+                  )}
+                  {item.completed && (
+                    <div className="hairline border-t p-4">
+                      <RetestButton conceptId={c.id} conceptName={c.name} pathId={path.id} />
                     </div>
                   )}
                 </GlassCard>

@@ -51,9 +51,25 @@ select * from public.submit_answer(:'sid', :'qid', 7);
 \echo '--- mastery for one correct answer at that difficulty:'
 select public.record_concept_mastery(:'sid', :'cid');
 select mastery, status from public.mastery_records;
+\echo '--- mastered concepts schedule three private reviews (expect 3 when mastered):'
+select count(*) from public.review_schedule where user_id = auth.uid() and concept_id = :'cid';
+\echo '--- students cannot insert review schedules directly (expect permission denied):'
+insert into public.review_schedule (user_id, concept_id, session_id, interval_days, due_at)
+values (auth.uid(), :'cid', :'sid', 3, now() + interval '3 days');
 \echo '--- root cause supported by evidence? pointers not measured -> expect error:'
 select public.complete_session(:'sid', array[:'pid'::uuid]);
-select public.complete_session(:'sid', '{}');
+select public.complete_session(:'sid', '{}', jsonb_build_object('result', jsonb_build_object(
+  'targetId', :'cid', 'assessed', '[]'::jsonb, 'passed', '[]'::jsonb,
+  'needsRevision', '[]'::jsonb, 'unassessable', '[]'::jsonb,
+  'rootCauses', '[]'::jsonb, 'learningPath', '[]'::jsonb, 'chains', '{}'::jsonb,
+  'targetPassed', true
+)));
+\echo '--- A: opt-in report link returns only its report snapshot:'
+select public.create_shared_report(:'sid') as share_token \gset
+select public.get_shared_report(:'share_token') -> 'result' ->> 'targetId';
+\echo '--- A: revocation makes the public token unusable (expect true):'
+select public.revoke_shared_report(:'sid');
+select public.get_shared_report(:'share_token') is null;
 \echo '--- answer after completion (expect error):'
 select * from public.submit_answer(:'sid', :'qid', :ci);
 
@@ -62,3 +78,5 @@ select set_config('request.jwt.claim.sub','bbbbbbbb-0000-0000-0000-000000000002'
 select * from public.submit_answer(:'sid', :'qid', 0);
 \echo '--- B start_session on unknown concept (expect error):'
 select public.start_session('00000000-0000-0000-0000-000000000000');
+\echo '--- B cannot see A share status (expect false):'
+select public.get_report_share_status(:'sid');
