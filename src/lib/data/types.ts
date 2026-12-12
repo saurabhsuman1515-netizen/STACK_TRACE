@@ -129,6 +129,21 @@ export interface SharedReportSnapshot {
   conceptNames: Record<string, string>;
 }
 
+export interface InstructorClass {
+  id: string;
+  name: string;
+  code: string;
+  createdAt: string;
+}
+
+export interface ClassStudentProgress {
+  studentId: string;
+  studentName: string;
+  assessedConcepts: number;
+  averageMastery: number;
+  weakConcepts: { conceptId: string; conceptName: string; mastery: number; status: "shaky" | "gap" }[];
+}
+
 /** Everything the app needs from a backend. Implemented for Supabase and for local demo mode. */
 export interface Repository {
   readonly mode: "supabase" | "demo";
@@ -164,4 +179,9 @@ export interface Repository {
   createSharedReport(sessionId: string): Promise<string>;
   revokeSharedReport(sessionId: string): Promise<void>;
   getSharedReport(token: string): Promise<SharedReportSnapshot | null>;
+
+  createInstructorClass(name: string): Promise<InstructorClass>;
+  listInstructorClasses(): Promise<InstructorClass[]>;
+  joinClass(code: string): Promise<void>;
+  getClassProgress(classId: string): Promise<ClassStudentProgress[]>;
 }

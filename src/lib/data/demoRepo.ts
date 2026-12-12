@@ -268,5 +268,10 @@ export function createDemoRepo(): Repository {
       const share = load().sharedReports.find((item) => item.token === token && !item.revokedAt);
       return share?.report ?? null;
     },
+
+    async createInstructorClass() { throw new Error("Classrooms require a configured Supabase project."); },
+    async listInstructorClasses() { throw new Error("Classrooms require a configured Supabase project."); },
+    async joinClass() { throw new Error("Classrooms require a configured Supabase project."); },
+    async getClassProgress() { throw new Error("Classrooms require a configured Supabase project."); },
   };
 }

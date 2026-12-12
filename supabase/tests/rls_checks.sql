@@ -2,7 +2,13 @@
 -- needs two rows in auth.users (see header of rls_setup note in README) and the migration + seed applied.
 -- Verified locally on Postgres 16 with a stub auth schema; expected results are in the \echo labels.
 \set ON_ERROR_STOP off
-insert into auth.users values ('aaaaaaaa-0000-0000-0000-000000000001', '{"full_name":"Asha"}'), ('bbbbbbbb-0000-0000-0000-000000000002', '{}');
+insert into auth.users values
+  ('aaaaaaaa-0000-0000-0000-000000000001', '{"full_name":"Asha"}'),
+  ('bbbbbbbb-0000-0000-0000-000000000002', '{"full_name":"Bala"}'),
+  ('cccccccc-0000-0000-0000-000000000003', '{"full_name":"Instructor C"}'),
+  ('dddddddd-0000-0000-0000-000000000004', '{"full_name":"Admin D"}');
+update public.profiles set role = 'instructor' where id = 'cccccccc-0000-0000-0000-000000000003';
+update public.profiles set role = 'admin' where id = 'dddddddd-0000-0000-0000-000000000004';
 \echo '--- profiles auto-created:'
 select count(*) from public.profiles;
 
@@ -80,3 +86,24 @@ select * from public.submit_answer(:'sid', :'qid', 0);
 select public.start_session('00000000-0000-0000-0000-000000000000');
 \echo '--- B cannot see A share status (expect false):'
 select public.get_report_share_status(:'sid');
+
+\echo '--- C: creates an instructor class; B joins using its code'
+select set_config('request.jwt.claim.sub','cccccccc-0000-0000-0000-000000000003',false) \gset
+select class_id as class_id, class_code as class_code
+  from public.create_instructor_class('RLS test class') \gset
+select set_config('request.jwt.claim.sub','bbbbbbbb-0000-0000-0000-000000000002',false) \gset
+select public.join_class_with_code(:'class_code');
+\echo '--- B: cannot read the instructor-only aggregate (expect error):'
+select * from public.get_instructor_class_progress(:'class_id');
+select set_config('request.jwt.claim.sub','cccccccc-0000-0000-0000-000000000003',false) \gset
+\echo '--- C: sees only the student who joined the owned class (expect Bala):'
+select student_name, assessed_concepts from public.get_instructor_class_progress(:'class_id');
+select set_config('request.jwt.claim.sub','aaaaaaaa-0000-0000-0000-000000000001',false) \gset
+\echo '--- A: cannot see another instructor class (expect error):'
+select * from public.get_instructor_class_progress(:'class_id');
+\echo '--- D: admin edits a concept; a cyclic prerequisite update is rejected:'
+select set_config('request.jwt.claim.sub','dddddddd-0000-0000-0000-000000000004',false) \gset
+select id as basics_id from public.concepts where slug = 'c-basics' \gset
+select id as avl_id from public.concepts where slug = 'avl-trees' \gset
+select public.admin_update_concept(:'basics_id', 'C Basics', 'Validated test edit', 1, 1, '{}', '{}');
+select public.admin_update_concept(:'basics_id', 'C Basics', 'This cyclic update must fail', 1, 1, '{}', array[:'avl_id'::uuid]);

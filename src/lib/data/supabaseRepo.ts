@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type {
-  AnswerResult, AnswerRow, Concept, Curriculum, LearningPath, MasteryHistoryRow, MasteryRecord, Profile,
+  AnswerResult, AnswerRow, ClassStudentProgress, Concept, Curriculum, InstructorClass, LearningPath, MasteryHistoryRow, MasteryRecord, Profile,
   ProfilePatch, PublicQuestion, Repository, ReviewRecord, SessionRow, SessionSummary, SharedReportSnapshot, Subject,
 } from "./types";
 
@@ -230,6 +230,33 @@ export function createSupabaseRepo(sb: SupabaseClient): Repository {
 
     async getSharedReport(token) {
       return unwrap<SharedReportSnapshot | null>(await sb.rpc("get_shared_report", { p_token: token }));
+    },
+
+    async createInstructorClass(name) {
+      const rows = unwrap<any[]>(await sb.rpc("create_instructor_class", { p_name: name }));
+      const row = rows[0];
+      if (!row) throw new Error("The class could not be created.");
+      return { id: row.class_id, name: row.class_name, code: row.class_code, createdAt: row.created_at };
+    },
+
+    async listInstructorClasses() {
+      const rows = unwrap<any[]>(await sb.from("instructor_classes").select("id, name, class_code, created_at").order("created_at", { ascending: false }));
+      return rows.map((row): InstructorClass => ({ id: row.id, name: row.name, code: row.class_code, createdAt: row.created_at }));
+    },
+
+    async joinClass(code) {
+      unwrap(await sb.rpc("join_class_with_code", { p_code: code.trim().toUpperCase() }));
+    },
+
+    async getClassProgress(classId) {
+      const rows = unwrap<any[]>(await sb.rpc("get_instructor_class_progress", { p_class_id: classId }));
+      return rows.map((row): ClassStudentProgress => ({
+        studentId: row.student_id,
+        studentName: row.student_name,
+        assessedConcepts: row.assessed_concepts,
+        averageMastery: Number(row.average_mastery),
+        weakConcepts: row.weak_concepts ?? [],
+      }));
     },
   };
 }

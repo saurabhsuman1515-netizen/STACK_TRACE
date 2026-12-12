@@ -149,6 +149,40 @@ describe("Supabase repository integration", () => {
     expect(fetcher).toHaveBeenCalledTimes(4);
   });
 
+  it("uses instructor RPCs and RLS-scoped class reads for classroom features", async () => {
+    const fetcher = vi.fn<typeof fetch>(async (input, init) => {
+      const url = new URL(typeof input === "string" ? input : input instanceof Request ? input.url : input.toString());
+      if (url.pathname.endsWith("/rpc/create_instructor_class")) {
+        expect(JSON.parse(String(init?.body))).toEqual({ p_name: "Algorithms 101" });
+        return response([{ class_id: "class-1", class_name: "Algorithms 101", class_code: "AB12CD34EF", created_at: "2026-04-01T00:00:00Z" }]);
+      }
+      if (url.pathname.endsWith("/instructor_classes")) {
+        expect(url.searchParams.get("select")).toBe("id,name,class_code,created_at");
+        return response([{ id: "class-1", name: "Algorithms 101", class_code: "AB12CD34EF", created_at: "2026-04-01T00:00:00Z" }]);
+      }
+      if (url.pathname.endsWith("/rpc/join_class_with_code")) {
+        expect(JSON.parse(String(init?.body))).toEqual({ p_code: "AB12CD34EF" });
+        return response(null);
+      }
+      expect(url.pathname).toBe("/rest/v1/rpc/get_instructor_class_progress");
+      expect(JSON.parse(String(init?.body))).toEqual({ p_class_id: "class-1" });
+      return response([{
+        student_id: "student-1", student_name: "Asha", assessed_concepts: 2, average_mastery: "0.625",
+        weak_concepts: [{ conceptId: "pointers", conceptName: "Pointers", mastery: 0.25, status: "gap" }],
+      }]);
+    });
+    const repo = makeRepo(fetcher);
+
+    await expect(repo.createInstructorClass("Algorithms 101")).resolves.toMatchObject({ id: "class-1", code: "AB12CD34EF" });
+    await expect(repo.listInstructorClasses()).resolves.toHaveLength(1);
+    await repo.joinClass(" ab12cd34ef ");
+    await expect(repo.getClassProgress("class-1")).resolves.toEqual([{
+      studentId: "student-1", studentName: "Asha", assessedConcepts: 2, averageMastery: 0.625,
+      weakConcepts: [{ conceptId: "pointers", conceptName: "Pointers", mastery: 0.25, status: "gap" }],
+    }]);
+    expect(fetcher).toHaveBeenCalledTimes(4);
+  });
+
   it("surfaces PostgREST errors instead of returning success-shaped data", async () => {
     const fetcher = vi.fn<typeof fetch>(async () => response({ message: "permission denied" }, 403));
     const repo = makeRepo(fetcher);

@@ -1,5 +1,21 @@
 import { expect, test } from "@playwright/test";
 
+test("landing page lets a visitor try a short diagnosis before signup", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: /Try the 60-second walkthrough/ }).click();
+  await expect(page.getByRole("heading", { name: "Choose a starting point" })).toBeVisible();
+  await page.getByLabel("Branch").fill("Computer Science");
+  await page.getByLabel("Current semester").selectOption("4");
+  await page.getByRole("button", { name: "Trace AVL Trees" }).click();
+  await expect(page.getByText(/AVL Trees → Binary Search Trees/)).toBeVisible();
+  await page.getByRole("button", { name: "Try one sample question" }).click();
+  await expect(page.getByRole("radiogroup", { name: "Sample Pointers answer" })).toBeVisible();
+  await page.getByRole("radio").first().click();
+  await page.getByRole("button", { name: "Check sample answer" }).click();
+  await expect(page.getByText(/Correct\. One answer|Not quite\./)).toBeVisible();
+  await expect(page).toHaveURL("/");
+});
+
 test("register, onboard, diagnose, share report, re-test path item, and view history", async ({ page, context }) => {
   await page.goto("/register");
   await page.getByLabel("Full name").fill("Test Student");

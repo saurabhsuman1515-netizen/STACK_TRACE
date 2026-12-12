@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { Activity, History, LayoutDashboard, LogOut, Map, Menu, Moon, Network, Settings, Sun, User, X, Stethoscope } from "lucide-react";
+import { Activity, History, LayoutDashboard, LogOut, Map, Menu, Moon, Network, Settings, Sun, User, X, Stethoscope, Users } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
 import { useToast } from "@/context/ToastContext";
@@ -14,6 +14,7 @@ const NAV = [
   { to: "/knowledge-map", label: "Knowledge map", icon: Map },
   { to: "/subjects", label: "Subjects", icon: Network },
   { to: "/history", label: "History", icon: History },
+  { to: "/classes", label: "Classes", icon: Users },
   { to: "/profile", label: "Profile", icon: User },
   { to: "/settings", label: "Settings", icon: Settings },
 ];
@@ -63,9 +64,10 @@ function ProfileMenu() {
 }
 
 function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
+  const { data: profile } = useProfile();
   return (
     <nav className="space-y-1" aria-label="Main">
-      {NAV.map(({ to, label, icon: Icon }) => (
+      {[...NAV, ...(profile?.role === "instructor" ? [{ to: "/instructor", label: "Instructor", icon: Stethoscope }] : []), ...(profile?.role === "admin" ? [{ to: "/admin", label: "Admin editor", icon: Settings }] : [])].map(({ to, label, icon: Icon }) => (
         <NavLink
           key={to}
           to={to}

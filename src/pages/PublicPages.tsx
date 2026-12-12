@@ -48,33 +48,61 @@ function GraphPreview({ height }: { height: string }) {
 
 function DemoWalkthrough() {
   const [step, setStep] = useState(0);
-  const steps = [
-    {
-      title: "Start with the concept that feels hard",
-      text: "Choose AVL Trees. StackTrace looks at the concepts it depends on instead of giving you another AVL tutorial.",
-      action: "Trace the prerequisites",
-    },
-    {
-      title: "Follow one prerequisite branch",
-      text: "AVL Trees → Binary Search Trees → Binary Trees → Trees → Linked Lists → Pointers. Each link represents a concept worth checking.",
-      action: "See the example result",
-    },
-    {
-      title: "Study the likely gap first",
-      text: "In this illustrative example, the AVL check passes but Pointers needs work. The report calls Pointers a likely root cause and suggests it as the next study step.",
-      action: "Start over",
-    },
-  ];
-  const current = steps[step];
+  const [branch, setBranch] = useState("CSE");
+  const [semester, setSemester] = useState(3);
+  const [selected, setSelected] = useState<number | null>(null);
+  const [checked, setChecked] = useState(false);
+  const pointerQuestion = curriculumJson.questions.find((question) => question.c === "pointers");
+  if (!pointerQuestion) throw new Error("The walkthrough requires a Pointers sample question");
+
+  const titles = ["Choose a starting point", "Trace the prerequisites", "Try one Pointers question"];
+  const nextLabels = ["Trace AVL Trees", "Try one sample question", checked ? "Start over" : "Check sample answer"];
+  function advance() {
+    if (step < 2) {
+      setStep(step + 1);
+      return;
+    }
+    if (!checked) {
+      setChecked(true);
+      return;
+    }
+    setStep(0);
+    setSelected(null);
+    setChecked(false);
+  }
+
   return (
     <GlassCard className="mt-4 text-left">
-      <p className="label-mono text-brand">60-second walkthrough · illustrative, not student data</p>
-      <h2 className="mt-2 text-lg font-semibold">{current.title}</h2>
-      <p className="mt-2 text-sm text-muted-fg" aria-live="polite">{current.text}</p>
+      <p className="label-mono text-brand">60-second try-it-now · illustrative, not saved</p>
+      <h2 className="mt-2 text-lg font-semibold">{titles[step]}</h2>
+      {step === 0 && (
+        <>
+          <p className="mt-2 text-sm text-muted-fg">Pick a study context, then try a short diagnosis on AVL Trees. You can explore this before creating an account.</p>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <label className="text-sm font-medium">Branch<input className="input mt-1" value={branch} onChange={(event) => setBranch(event.target.value)} maxLength={80} /></label>
+            <label className="text-sm font-medium">Current semester<select className="input mt-1" value={semester} onChange={(event) => setSemester(Number(event.target.value))}>{[1, 2, 3, 4, 5].map((value) => <option key={value} value={value}>{value}</option>)}</select></label>
+          </div>
+        </>
+      )}
+      {step === 1 && <p className="mt-2 text-sm text-muted-fg" aria-live="polite">For this {branch || "CS"} · semester {semester} example, one prerequisite branch is AVL Trees → Binary Search Trees → Binary Trees → Trees → Linked Lists → Pointers. A full diagnosis checks evidence at each assessed concept.</p>}
+      {step === 2 && (
+        <div className="mt-3">
+          <p className="text-sm font-medium">{pointerQuestion.q}</p>
+          <div className="mt-3 space-y-2" role="radiogroup" aria-label="Sample Pointers answer">
+            {pointerQuestion.o.map((option, index) => (
+              <button key={option} type="button" role="radio" aria-checked={selected === index} disabled={checked}
+                onClick={() => setSelected(index)} className={`block w-full rounded-xl border p-3 text-left text-sm ${selected === index ? "border-brand bg-brand/10" : "border-slate-500/20"}`}>
+                {option}
+              </button>
+            ))}
+          </div>
+          {checked && <p role="status" className="mt-3 rounded-xl bg-brand/10 p-3 text-sm">{selected === pointerQuestion.a ? "Correct. One answer is only one piece of evidence; it does not prove mastery." : `Not quite. ${pointerQuestion.e}`} A full diagnosis uses several questions before suggesting a study priority.</p>}
+        </div>
+      )}
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-        <span className="font-mono text-xs text-muted-fg">Step {step + 1} of {steps.length}</span>
-        <button className="btn-outline" onClick={() => setStep(step === steps.length - 1 ? 0 : step + 1)}>
-          {current.action} <ArrowRight className="h-4 w-4" />
+        <span className="font-mono text-xs text-muted-fg">Step {step + 1} of 3</span>
+        <button className="btn-outline" disabled={step === 2 && selected === null && !checked} onClick={advance}>
+          {nextLabels[step]} <ArrowRight className="h-4 w-4" />
         </button>
       </div>
     </GlassCard>
@@ -101,12 +129,12 @@ export function LandingPage() {
           </motion.h1>
           <p className="mx-auto mt-5 max-w-2xl text-lg text-muted-fg">Trace your learning difficulties back to their actual root cause. Discover what you missed, fix the foundation, and master what comes next.</p>
           <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
-            <Link to="/register" className="btn-primary">Start Diagnosing <ArrowRight className="h-4 w-4" /></Link>
-            <button className="btn-outline" onClick={() => document.getElementById("how-it-works")?.scrollIntoView({ behavior: "smooth" })}>Explore How It Works</button>
+            <button className="btn-primary" onClick={() => document.getElementById("demo-walkthrough")?.scrollIntoView({ behavior: "smooth", block: "center" })}>Try the 60-second walkthrough <ArrowRight className="h-4 w-4" /></button>
+            <Link to="/register" className="btn-outline">Create an account</Link>
           </div>
         </div>
         <div className="relative mx-auto max-w-5xl px-4"><GlassCard className="!p-3"><GraphPreview height="clamp(230px, 32vh, 310px)" /></GlassCard></div>
-        <div className="relative mx-auto max-w-3xl px-4"><DemoWalkthrough /></div>
+        <div id="demo-walkthrough" className="relative mx-auto max-w-3xl scroll-mt-24 px-4"><DemoWalkthrough /></div>
       </section>
 
       <section className="mx-auto mt-24 grid max-w-6xl gap-6 px-4 md:grid-cols-2">
