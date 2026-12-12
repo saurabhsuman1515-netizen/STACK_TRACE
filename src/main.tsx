@@ -8,7 +8,11 @@ import { ThemeProvider } from "@/context/ThemeContext";
 import { ToastProvider } from "@/context/ToastContext";
 import { PwaPrompt } from "@/components/PwaPrompt";
 import { ErrorBoundary } from "@/components/ui/primitives";
+import { initializeMonitoring, trackReturnWithinSevenDays } from "@/lib/monitoring";
 import "./styles/index.css";
+
+initializeMonitoring();
+trackReturnWithinSevenDays();
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false, staleTime: 30_000 } },

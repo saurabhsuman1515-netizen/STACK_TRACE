@@ -10,6 +10,7 @@ import {
 import { clearPendingAnswer, readPendingAnswer, retrySubmitAnswer, savePendingAnswer } from "@/lib/diagnostic/sessionRecovery";
 import { useCurriculum } from "@/hooks/useData";
 import { useAuth } from "@/context/AuthContext";
+import { trackDiagnosisCompleted } from "@/lib/monitoring";
 import { useToast } from "@/context/ToastContext";
 import { Dialog, ErrorState, GlassCard, PageSkeleton, ProgressBar } from "@/components/ui/primitives";
 import { QuestionCard } from "@/components/diagnostic/QuestionCard";
@@ -157,6 +158,7 @@ function Runner({ idx, sessionId, targetId, threshold, qpc, quickRetest, reviewI
       await repo.completeSession(sessionId, result.rootCauses, { result });
       const path = pathId ? await repo.getLearningPath(pathId) : null;
       if (reviewId) await repo.completeReview(reviewId);
+      if (!quickRetest) trackDiagnosisCompleted();
       setReport({ result, pathId, path });
       await Promise.all(["mastery", "mastery-history", "answers", "sessions", "paths", "due-reviews"].map((k) => qc.invalidateQueries({ queryKey: [k] })));
       qc.invalidateQueries({ queryKey: ["session", sessionId] });

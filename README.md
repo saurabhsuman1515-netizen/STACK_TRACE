@@ -42,6 +42,9 @@ Set these optional `.env.local` values to use a Supabase project:
 |---|---|
 | `VITE_SUPABASE_URL` | Supabase project URL |
 | `VITE_SUPABASE_ANON_KEY` | Public anon/publishable key |
+| `VITE_SENTRY_DSN` | Optional Sentry error reporting; unset disables it |
+| `VITE_PLAUSIBLE_DOMAIN` | Optional Plausible analytics; unset disables it |
+| `VITE_PLAUSIBLE_SCRIPT_URL` | Optional self-hosted Plausible script URL |
 
 If either value is missing or invalid, StackTrace uses demo mode and shows a notice. Never put a service-role key in a `VITE_*` variable; Vite exposes those values to browsers.
 
@@ -86,12 +89,13 @@ npm run check:migrations
 - Supabase Auth provides server-side sign-in rate limiting; keep the project limits enabled and appropriately configured.
 - The PWA does not cache private student records. Demo mode is local-only and not secure.
 - Students can export their profile, diagnoses, answers, mastery history, paths and review schedule from Settings. Account deletion removes the Auth user and associated StackTrace rows when the Edge Function is deployed.
+- Optional Sentry reporting and Plausible analytics require explicit build-time configuration. Sentry omits user identity and request data; Plausible receives only four anonymous funnel event names, with no account IDs or diagnostic content. Local funnel counters are cleared on account deletion.
 - Review the in-app `/privacy` notice and `/terms` page before public launch; they need operator/legal review for the actual deployment and jurisdiction.
 
 ## Verification status
 
 **Verified locally**
-- 77 unit/component tests pass.
+- 80 unit/component tests pass.
 - 2 Playwright smoke tests pass, including register → onboarding → diagnosis → report → path → history, keyboard map navigation and data export in demo mode.
 - TypeScript check and production build pass.
 - Migration numbering/immutability check passes.
@@ -102,7 +106,7 @@ npm run check:migrations
 - Exercise confirmation email, password reset, auth rate limits and account deletion with the production Supabase settings.
 - Test install/update/offline behavior on actual iOS and Android devices.
 - Have an instructor review the curriculum and question quality before relying on diagnosis results.
-- Select an error-monitoring provider and review its privacy terms before enabling monitoring. No external monitoring provider is configured in this repository.
+- Configure and verify Sentry/Plausible values only after reviewing their privacy terms and data-processing settings. Monitoring remains disabled when their environment variables are blank.
 - Have the privacy notice and terms reviewed for the operating jurisdiction.
 
 ## Contributing

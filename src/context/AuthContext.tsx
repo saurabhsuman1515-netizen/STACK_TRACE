@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase/client";
+import { clearMonitoringState, trackRegistration } from "@/lib/monitoring";
 
 export interface AuthUser {
   id: string;
@@ -79,6 +80,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       localStorage.setItem(DEMO_KEY, JSON.stringify(demoUser));
       localStorage.setItem("stacktrace-demo-name", fullName);
       setUser(demoUser);
+      trackRegistration();
       return { needsEmailConfirmation: false };
     }
     const { data, error } = await supabase.auth.signUp({
@@ -87,6 +89,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       options: { data: { full_name: fullName }, emailRedirectTo: `${window.location.origin}/dashboard` },
     });
     if (error) throw new Error(friendlyAuthError(error.message));
+    trackRegistration();
     // With email confirmation enabled there is no session until the link is clicked.
     return { needsEmailConfirmation: !data.session };
   }, []);
@@ -111,11 +114,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const key = localStorage.key(index);
         if (key?.startsWith("stacktrace-pending-answer:")) localStorage.removeItem(key);
       }
+      clearMonitoringState();
       setUser(null);
       return;
     }
     const { error } = await supabase.functions.invoke("delete-account");
     if (error) throw new Error("We couldn't delete your account. Check your connection and try again.");
+    clearMonitoringState();
     const { error: signOutError } = await supabase.auth.signOut({ scope: "local" });
     setUser(null);
     if (signOutError) throw new Error("Your account was deleted, but this tab couldn't clear its local sign-in. Close the tab before continuing.");

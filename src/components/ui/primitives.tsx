@@ -1,6 +1,7 @@
 import { Component, useEffect, useRef, type ErrorInfo, type HTMLAttributes, type ReactNode } from "react";
 import { AlertTriangle, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { captureMonitoringError } from "@/lib/monitoring";
 import type { MasteryStatus } from "@/lib/diagnostic/engine";
 
 export function GlassCard({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
@@ -107,7 +108,10 @@ interface BoundaryState { error: Error | null }
 export class ErrorBoundary extends Component<{ children: ReactNode }, BoundaryState> {
   state: BoundaryState = { error: null };
   static getDerivedStateFromError(error: Error) { return { error }; }
-  componentDidCatch(error: Error, info: ErrorInfo) { console.error("UI error:", error, info.componentStack); }
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    console.error("UI error:", error, info.componentStack);
+    captureMonitoringError(error);
+  }
   render() {
     if (!this.state.error) return this.props.children;
     return (
