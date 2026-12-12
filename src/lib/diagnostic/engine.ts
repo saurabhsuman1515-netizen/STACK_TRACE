@@ -18,7 +18,7 @@ export interface EngineConfig {
   masteryThreshold: number;
   /** Mastery at or above this (but below threshold) is "shaky"; below is a gap. */
   shakyThreshold: number;
-  /** Questions asked per concept (3 to 5). */
+  /** Maximum questions asked per concept (1 to 5). */
   questionsPerConcept: number;
 }
 
@@ -47,6 +47,8 @@ export interface AnswerRecord {
 export interface SessionState {
   targetId: string;
   config: EngineConfig;
+  /** Recently answered question ids from earlier sessions, excluded from selection. */
+  recentQuestionIds: string[];
   /** Concepts waiting to be assessed (BFS queue). */
   queue: string[];
   /** Every concept ever enqueued; prevents re-assessing shared prerequisites. */
@@ -68,7 +70,7 @@ export type QuestionBank = Record<string, EngineQuestion[]>;
 /**
  * Mastery estimate: difficulty-weighted accuracy smoothed with a neutral prior
  * (0.5 with weight 1) so that 2 or 3 answers never produce 0 or 1.
- * 3/3 -> 0.875, 2/3 -> 0.625, 1/3 -> 0.375, 0/3 -> 0.125 (equal difficulty).
+ * Results are rounded to the same precision as the trusted SQL computation.
  */
 export function estimateMastery(answers: Pick<AnswerRecord, "correct" | "difficulty">[]): number {
   if (answers.length === 0) return 0.5;
@@ -79,7 +81,7 @@ export function estimateMastery(answers: Pick<AnswerRecord, "correct" | "difficu
     total += w;
     if (a.correct) weighted += w;
   }
-  return (weighted + 0.5) / (total + 1);
+  return Math.round(((weighted + 0.5) / (total + 1)) * 1000) / 1000;
 }
 
 export function statusFor(mastery: number | undefined, config: EngineConfig): MasteryStatus {
@@ -89,19 +91,24 @@ export function statusFor(mastery: number | undefined, config: EngineConfig): Ma
   return "gap";
 }
 
-/** Picks up to n questions, spreading difficulty (easy, hard, medium, ...). */
-export function selectQuestions(pool: EngineQuestion[], n: number): EngineQuestion[] {
-  const sorted = [...pool].sort((a, b) => a.difficulty - b.difficulty || a.id.localeCompare(b.id));
-  if (sorted.length <= n) return sorted;
-  const picked: EngineQuestion[] = [];
-  let lo = 0;
-  let hi = sorted.length - 1;
-  let takeLow = true;
-  while (picked.length < n && lo <= hi) {
-    picked.push(takeLow ? sorted[lo++] : sorted[hi--]);
-    takeLow = !takeLow;
-  }
-  return picked.sort((a, b) => a.difficulty - b.difficulty || a.id.localeCompare(b.id));
+function pickQuestion(pool: EngineQuestion[], excluded: Set<string>, preferredDifficulty: number): EngineQuestion | null {
+  return pool
+    .filter((q) => !excluded.has(q.id))
+    .sort((a, b) => Math.abs(a.difficulty - preferredDifficulty) - Math.abs(b.difficulty - preferredDifficulty) || a.id.localeCompare(b.id))[0] ?? null;
+}
+
+function pickAdaptiveQuestion(
+  pool: EngineQuestion[],
+  excluded: Set<string>,
+  previous: Pick<AnswerRecord, "correct" | "difficulty">,
+): EngineQuestion | null {
+  const remaining = pool.filter((q) => !excluded.has(q.id));
+  const movingHarder = previous.correct;
+  const directed = remaining.filter((q) => movingHarder ? q.difficulty > previous.difficulty : q.difficulty < previous.difficulty);
+  const candidates = directed.length ? directed : remaining;
+  const preferredDifficulty = Math.max(1, Math.min(5, previous.difficulty + (movingHarder ? 1 : -1)));
+  return candidates
+    .sort((a, b) => Math.abs(a.difficulty - preferredDifficulty) - Math.abs(b.difficulty - preferredDifficulty) || a.id.localeCompare(b.id))[0] ?? null;
 }
 
 function clampConfig(config: Partial<EngineConfig> | undefined): EngineConfig {
@@ -118,11 +125,13 @@ export function createSession(
   targetId: string,
   bank: QuestionBank,
   config?: Partial<EngineConfig>,
+  recentQuestionIds: string[] = [],
 ): SessionState {
   if (!graph.nodes.has(targetId)) throw new Error(`Unknown target concept: ${targetId}`);
   const state: SessionState = {
     targetId,
     config: clampConfig(config),
+    recentQuestionIds: [...new Set(recentQuestionIds)],
     queue: [targetId],
     visited: [targetId],
     currentConceptId: null,
@@ -146,15 +155,16 @@ function advance(graph: CurriculumGraph, state: SessionState, bank: QuestionBank
 
   while (s.queue.length) {
     const id = s.queue.shift()!;
-    const qs = selectQuestions(bank[id] ?? [], s.config.questionsPerConcept);
-    if (qs.length === 0) {
+    const excluded = new Set([...s.recentQuestionIds, ...s.answers.map((a) => a.questionId)]);
+    const q = pickQuestion(bank[id] ?? [], excluded, 3);
+    if (!q) {
       // Cannot assess: be conservative and keep investigating its prerequisites.
       s.unassessable.push(id);
       enqueuePrereqs(graph, s, id);
       continue;
     }
     s.currentConceptId = id;
-    s.currentQuestions = qs;
+    s.currentQuestions = [q];
     return s;
   }
   s.currentConceptId = null;
@@ -199,10 +209,18 @@ export function recordAnswer(
   const answers = [...state.answers, { questionId, conceptId: q.conceptId, correct, difficulty: q.difficulty }];
   let next: SessionState = { ...state, answers };
 
-  const conceptAnswers = answers.filter((a) => a.conceptId === state.currentConceptId);
-  if (conceptAnswers.length < state.currentQuestions.length) return next;
-
   const conceptId = state.currentConceptId;
+  const conceptAnswers = answers.filter((a) => a.conceptId === conceptId);
+  const lastTwo = conceptAnswers.slice(-2);
+  const verdictClear = lastTwo.length === 2 && lastTwo[0].correct === lastTwo[1].correct;
+  const excluded = new Set([...state.recentQuestionIds, ...answers.map((a) => a.questionId)]);
+  const nextQuestion = conceptAnswers.length < state.config.questionsPerConcept && !verdictClear
+    ? pickAdaptiveQuestion(bank[conceptId] ?? [], excluded, conceptAnswers[conceptAnswers.length - 1])
+    : null;
+  if (nextQuestion) {
+    return { ...next, currentQuestions: [...state.currentQuestions, nextQuestion] };
+  }
+
   const mastery = estimateMastery(conceptAnswers);
   next = {
     ...next,
@@ -218,6 +236,18 @@ export interface DiagnosisItem {
   conceptId: string;
   mastery: number | null;
   status: MasteryStatus;
+  confidence: ConfidenceLabel;
+}
+
+export type ConfidenceLabel = "low" | "medium" | "high";
+
+export function confidenceFor(answers: Pick<AnswerRecord, "correct">[]): ConfidenceLabel {
+  if (answers.length < 2) return "low";
+  const correct = answers.filter((a) => a.correct).length;
+  const consistency = Math.max(correct, answers.length - correct) / answers.length;
+  if (consistency >= 0.8) return "high";
+  if (consistency >= 2 / 3) return "medium";
+  return "low";
 }
 
 export interface DiagnosisResult {
@@ -243,11 +273,10 @@ export interface DiagnosisResult {
  */
 export function buildResult(graph: CurriculumGraph, state: SessionState): DiagnosisResult {
   const { config } = state;
-  const items: DiagnosisItem[] = Object.entries(state.assessed).map(([conceptId, mastery]) => ({
-    conceptId,
-    mastery,
-    status: statusFor(mastery, config),
-  }));
+  const items: DiagnosisItem[] = Object.entries(state.assessed).map(([conceptId, mastery]) => {
+    const answers = state.answers.filter((answer) => answer.conceptId === conceptId);
+    return { conceptId, mastery, status: statusFor(mastery, config), confidence: confidenceFor(answers) };
+  });
   const weak = new Set(items.filter((i) => i.status !== "mastered").map((i) => i.conceptId));
   const passed = items.filter((i) => i.status === "mastered").map((i) => i.conceptId);
   const unassessable = state.unassessable.filter((id) => !(id in state.assessed));
@@ -318,8 +347,9 @@ export function runSimulation(
   bank: QuestionBank,
   isCorrect: (q: EngineQuestion) => boolean,
   config?: Partial<EngineConfig>,
+  recentQuestionIds: string[] = [],
 ): { state: SessionState; result: DiagnosisResult } {
-  let state = createSession(graph, targetId, bank, config);
+  let state = createSession(graph, targetId, bank, config, recentQuestionIds);
   let guard = 0;
   while (!state.finished) {
     if (++guard > 10_000) throw new Error("Diagnostic simulation did not terminate");

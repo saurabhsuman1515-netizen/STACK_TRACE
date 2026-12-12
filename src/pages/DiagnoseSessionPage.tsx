@@ -9,6 +9,7 @@ import {
 } from "@/lib/diagnostic/engine";
 import { clearPendingAnswer, readPendingAnswer, retrySubmitAnswer, savePendingAnswer } from "@/lib/diagnostic/sessionRecovery";
 import { useCurriculum } from "@/hooks/useData";
+import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/context/ToastContext";
 import { Dialog, ErrorState, GlassCard, PageSkeleton, ProgressBar } from "@/components/ui/primitives";
 import { QuestionCard } from "@/components/diagnostic/QuestionCard";
@@ -44,6 +45,7 @@ function CompletedView({ idx, sessionId, result }: { idx: CurriculumIndex; sessi
 interface RunnerProps { idx: CurriculumIndex; sessionId: string; targetId: string; threshold: number; qpc: number }
 
 function Runner({ idx, sessionId, targetId, threshold, qpc }: RunnerProps) {
+  const { user } = useAuth();
   const navigate = useNavigate();
   const toast = useToast();
   const qc = useQueryClient();
@@ -52,6 +54,12 @@ function Runner({ idx, sessionId, targetId, threshold, qpc }: RunnerProps) {
   const conceptIds = useMemo(() => [targetId, ...ancestorsOf(idx.graph, targetId)], [idx, targetId]);
   const bankQ = useQuery({ queryKey: ["bank", targetId], queryFn: () => repo.getQuestions(conceptIds), staleTime: 5 * 60_000 });
   const savedQ = useQuery({ queryKey: ["session-answers", sessionId], queryFn: () => repo.getSessionAnswers(sessionId), staleTime: 0, gcTime: 0 });
+  const recentQ = useQuery({
+    queryKey: ["recent-question-ids", user?.id, sessionId],
+    queryFn: () => repo.getRecentQuestionIds(user!.id, 40, sessionId),
+    enabled: !!user,
+    staleTime: 60_000,
+  });
 
   const questionById = useMemo(() => new Map<string, PublicQuestion>((bankQ.data ?? []).map((q) => [q.id, q])), [bankQ.data]);
   const bank = useMemo<QuestionBank>(() => {
@@ -73,16 +81,19 @@ function Runner({ idx, sessionId, targetId, threshold, qpc }: RunnerProps) {
   const [exitOpen, setExitOpen] = useState(false);
   const [abandoning, setAbandoning] = useState(false);
   const [abandonError, setAbandonError] = useState(false);
+  const [reportingQuestionId, setReportingQuestionId] = useState<string | null>(null);
+  const [reportedQuestionIds, setReportedQuestionIds] = useState<Set<string>>(new Set());
   const [report, setReport] = useState<{ result: DiagnosisResult; pathId: string | null } | null>(null);
   const initialised = useRef(false);
   const finishStarted = useRef(false);
   const submitLock = useRef(false);
+  const reportLock = useRef(false);
 
   // Build (or rebuild, when resuming) engine state from the saved answers. Replay is deterministic.
   useEffect(() => {
-    if (initialised.current || !bankQ.data || !savedQ.data) return;
+    if (initialised.current || !bankQ.data || !savedQ.data || !recentQ.data) return;
     initialised.current = true;
-    let s = createSession(idx.graph, targetId, bank, { masteryThreshold: threshold, questionsPerConcept: qpc });
+    let s = createSession(idx.graph, targetId, bank, { masteryThreshold: threshold, questionsPerConcept: qpc }, recentQ.data);
     for (const a of savedQ.data) s = recordAnswer(idx.graph, s, bank, a.questionId, a.isCorrect);
     setState(s);
     try {
@@ -96,7 +107,7 @@ function Runner({ idx, sessionId, targetId, threshold, qpc }: RunnerProps) {
     } catch {
       setRestoreError(true);
     }
-  }, [bankQ.data, savedQ.data, idx, targetId, bank, threshold, qpc, sessionId]);
+  }, [bankQ.data, savedQ.data, recentQ.data, idx, targetId, bank, threshold, qpc, sessionId]);
 
   const finish = useCallback(async (final: SessionState) => {
     setFinishing(true);
@@ -132,7 +143,9 @@ function Runner({ idx, sessionId, targetId, threshold, qpc }: RunnerProps) {
   const question = state ? currentQuestion(state) : null;
   const pubQuestion = question ? questionById.get(question.id) : undefined;
   const concept = state?.currentConceptId ? idx.byId.get(state.currentConceptId) : undefined;
-  const inConceptIdx = state && question ? state.currentQuestions.findIndex((q) => q.id === question.id) : 0;
+  const questionNumber = state?.currentConceptId
+    ? state.answers.filter((answer) => answer.conceptId === state.currentConceptId).length + 1
+    : 1;
 
   async function submit() {
     if (!state || !question || selected === null || submitLock.current || restoreError) return;
@@ -197,9 +210,25 @@ function Runner({ idx, sessionId, targetId, threshold, qpc }: RunnerProps) {
     }
   }
 
+  async function reportBadQuestion() {
+    if (!question || reportLock.current || reportedQuestionIds.has(question.id)) return;
+    reportLock.current = true;
+    setReportingQuestionId(question.id);
+    try {
+      await repo.reportQuestion(question.id);
+      setReportedQuestionIds((ids) => new Set(ids).add(question.id));
+      toast.show("Thanks. This question was reported for review.", "success");
+    } catch {
+      toast.show("Couldn't report this question. Check your connection and try again.", "error");
+    } finally {
+      reportLock.current = false;
+      setReportingQuestionId(null);
+    }
+  }
+
   if (report) return <RootCauseReveal idx={idx} result={report.result} pathId={report.pathId} />;
-  if (bankQ.isLoading || savedQ.isLoading) return <PageSkeleton />;
-  if (bankQ.error || savedQ.error) return <ErrorState message="Couldn't load the questions. Check your connection and try again." onRetry={() => { bankQ.refetch(); savedQ.refetch(); }} />;
+  if (bankQ.isLoading || savedQ.isLoading || recentQ.isLoading) return <PageSkeleton />;
+  if (bankQ.error || savedQ.error || recentQ.error) return <ErrorState message="Couldn't load your diagnosis data. Check your connection and try again." onRetry={() => { bankQ.refetch(); savedQ.refetch(); recentQ.refetch(); }} />;
   if (!state) return <PageSkeleton />;
 
   if (state.finished || finishing || finishError) {
@@ -221,10 +250,10 @@ function Runner({ idx, sessionId, targetId, threshold, qpc }: RunnerProps) {
   const target = idx.byId.get(targetId);
   const assessedCount = Object.keys(state.assessed).length;
   const remainingConcepts = state.queue.length;
-  const total = Math.max(1, state.currentQuestions.length);
-  const progress = (assessedCount + (inConceptIdx + (feedback ? 1 : 0)) / total) / Math.max(1, assessedCount + 1 + remainingConcepts);
+  const answeredInConcept = state.answers.filter((answer) => answer.conceptId === state.currentConceptId).length + (feedback ? 1 : 0);
+  const progress = (assessedCount + Math.min(1, answeredInConcept / qpc)) / Math.max(1, assessedCount + 1 + remainingConcepts);
 
-  if (!pubQuestion || !concept) return <ErrorState message="A question went missing from the bank. Please exit and start again." onRetry={() => navigate("/diagnose")} />;
+  if (!question || !pubQuestion || !concept) return <ErrorState message="A question went missing from the bank. Please exit and start again." onRetry={() => navigate("/diagnose")} />;
 
   return (
     <div className="mx-auto max-w-2xl">
@@ -238,13 +267,22 @@ function Runner({ idx, sessionId, targetId, threshold, qpc }: RunnerProps) {
       </div>
 
       <div className="mb-1 flex items-center justify-between text-xs text-muted-fg">
-        <span>Question {inConceptIdx + 1} of {state.currentQuestions.length}</span>
+        <span>Question {questionNumber} of up to {qpc}</span>
         <span>{assessedCount} concept{assessedCount === 1 ? "" : "s"} assessed</span>
       </div>
       <ProgressBar value={progress} label="Diagnosis progress" />
 
       <GlassCard className="mt-5">
-      <QuestionCard question={pubQuestion} selected={selected} feedback={feedback} disabled={busy || submitError || restoreError} onSelect={setSelected} />
+      <QuestionCard
+        question={pubQuestion}
+        selected={selected}
+        feedback={feedback}
+        disabled={busy || submitError || restoreError}
+        onSelect={setSelected}
+        reported={reportedQuestionIds.has(question.id)}
+        reporting={reportingQuestionId === question.id}
+        onReport={reportBadQuestion}
+      />
       {reconnecting && <p role="status" className="mt-4 text-sm text-muted-fg">Reconnecting… retrying your saved answer.</p>}
       {submitError && <p role="alert" className="mt-4 text-sm text-alert">We couldn't confirm your answer. Your choice is saved on this device; retry it when you're connected.</p>}
       {restoreError && <p role="alert" className="mt-4 text-sm text-alert">We couldn't restore your saved answer. Check this browser's storage settings before continuing.</p>}

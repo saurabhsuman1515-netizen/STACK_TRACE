@@ -128,8 +128,10 @@ export interface Repository {
   getMastery(userId: string): Promise<MasteryRecord[]>;
   getMasteryHistory(userId: string): Promise<MasteryHistoryRow[]>;
   getAnswers(userId: string): Promise<AnswerRow[]>;
+  getRecentQuestionIds(userId: string, limit: number, excludeSessionId?: string): Promise<string[]>;
   /** Answers already stored for one session, in order, used to resume a session. */
   getSessionAnswers(sessionId: string): Promise<{ questionId: string; conceptId: string; isCorrect: boolean }[]>;
+  reportQuestion(questionId: string): Promise<void>;
 
   startSession(targetConceptId: string, threshold: number, questionsPerConcept: number): Promise<string>;
   submitAnswer(sessionId: string, questionId: string, selectedIndex: number): Promise<AnswerResult>;

@@ -116,9 +116,27 @@ export function createSupabaseRepo(sb: SupabaseClient): Repository {
       return rows.map((r) => ({ sessionId: r.session_id, conceptId: r.concept_id, isCorrect: r.is_correct, answeredAt: r.answered_at }));
     },
 
+    async getRecentQuestionIds(userId, limit, excludeSessionId) {
+      const request = sb.from("diagnostic_answers").select("question_id").eq("user_id", userId);
+      const rows = unwrap<any[]>(await (excludeSessionId
+        ? request.neq("session_id", excludeSessionId).order("answered_at", { ascending: false }).limit(limit)
+        : request.order("answered_at", { ascending: false }).limit(limit)));
+      return rows.map((row) => row.question_id);
+    },
+
     async getSessionAnswers(sessionId) {
       const rows = unwrap<any[]>(await sb.from("diagnostic_answers").select("question_id, concept_id, is_correct").eq("session_id", sessionId).order("answered_at"));
       return rows.map((r) => ({ questionId: r.question_id, conceptId: r.concept_id, isCorrect: r.is_correct }));
+    },
+
+    async reportQuestion(questionId) {
+      const { data, error } = await sb.auth.getUser();
+      if (error) throw new Error(error.message);
+      if (!data.user) throw new Error("Your session has expired. Please sign in again.");
+      unwrap(await sb.from("question_reports").upsert(
+        { user_id: data.user.id, question_id: questionId },
+        { onConflict: "user_id,question_id", ignoreDuplicates: true },
+      ));
     },
 
     async startSession(target, threshold, qpc) {

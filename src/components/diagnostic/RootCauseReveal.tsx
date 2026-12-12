@@ -131,7 +131,7 @@ export function RootCauseReveal({ idx, result, pathId }: Props) {
           {result.assessed.map((a) => (
             <li key={a.conceptId} className="flex items-center justify-between gap-3 py-2.5">
               <span className="text-sm font-medium">{name(a.conceptId)}</span>
-              <span className="flex items-center gap-3"><span className="font-mono text-xs text-muted-fg">{pct(a.mastery)}</span><StatusBadge status={a.status} /></span>
+              <span className="flex items-center gap-3"><span className="font-mono text-xs text-muted-fg">{pct(a.mastery)}</span><span className="text-xs capitalize text-muted-fg">{a.confidence} confidence</span><StatusBadge status={a.status} /></span>
             </li>
           ))}
           {result.unassessable.map((id) => (

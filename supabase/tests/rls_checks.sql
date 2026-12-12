@@ -21,6 +21,11 @@ update public.profiles set role = 'admin' where id = 'aaaaaaaa-0000-0000-0000-00
 insert into public.mastery_records (user_id, concept_id, mastery, status) select 'aaaaaaaa-0000-0000-0000-000000000001', id, 1, 'mastered' from public.concepts limit 1;
 \echo '--- A: cannot edit curriculum (expect permission denied):'
 update public.concepts set name = 'hacked';
+\echo '--- A: can report a question they saw (expect 1 inserted row):'
+insert into public.question_reports (user_id, question_id)
+select auth.uid(), id from public.questions limit 1;
+\echo '--- A: cannot read question reports (expect permission denied):'
+select count(*) from public.question_reports;
 
 \echo '--- A: start session on AVL Trees'
 

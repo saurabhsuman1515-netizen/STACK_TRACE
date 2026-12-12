@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { CheckCircle2, XCircle } from "lucide-react";
+import { CheckCircle2, Flag, XCircle } from "lucide-react";
 import type { AnswerResult, PublicQuestion } from "@/lib/data/types";
 import { cn } from "@/lib/utils";
 
@@ -9,12 +9,15 @@ interface Props {
   feedback: AnswerResult | null;
   disabled?: boolean;
   onSelect: (i: number) => void;
+  reported: boolean;
+  reporting: boolean;
+  onReport: () => void;
 }
 
 const LETTERS = ["A", "B", "C", "D"];
 
 /** One multiple-choice question. Options are a radio group so keyboard and screen-reader use works. */
-export function QuestionCard({ question, selected, feedback, disabled, onSelect }: Props) {
+export function QuestionCard({ question, selected, feedback, disabled, onSelect, reported, reporting, onReport }: Props) {
   return (
     <motion.div key={question.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2 }}>
       <h2 className="text-lg font-semibold leading-snug sm:text-xl">{question.body}</h2>
@@ -52,6 +55,15 @@ export function QuestionCard({ question, selected, feedback, disabled, onSelect 
           <p className="mt-1 text-muted-fg">{feedback.explanation}</p>
         </motion.div>
       )}
+      <button
+        type="button"
+        className="mt-4 inline-flex items-center gap-2 text-sm text-muted-fg hover:text-brand disabled:cursor-default"
+        disabled={reported || reporting}
+        onClick={onReport}
+      >
+        <Flag className="h-4 w-4" aria-hidden />
+        {reported ? "Question reported" : reporting ? "Reporting…" : "Report a bad question"}
+      </button>
     </motion.div>
   );
 }

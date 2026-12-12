@@ -2,15 +2,15 @@ import { describe, expect, it } from "vitest";
 import curriculum from "../../../data/curriculum.json";
 import { buildGraph } from "../graph/dag";
 import {
-  createSession, currentQuestion, estimateMastery, recordAnswer, runSimulation, selectQuestions,
+  confidenceFor, createSession, currentQuestion, estimateMastery, recordAnswer, runSimulation,
   statusFor, DEFAULT_CONFIG, QuestionBank, EngineQuestion,
 } from "./engine";
 
-/** Real curriculum graph and a synthetic bank (3 questions per concept). */
+/** Real curriculum graph and a synthetic bank spanning all five difficulty levels. */
 const { graph } = buildGraph(curriculum.concepts.map((c) => ({ id: c.slug, prerequisites: c.prerequisites })));
 const bank: QuestionBank = {};
 for (const c of curriculum.concepts) {
-  bank[c.slug] = [1, 2, 3].map((d) => ({ id: `${c.slug}:${d}`, conceptId: c.slug, difficulty: d }));
+  bank[c.slug] = [1, 2, 3, 4, 5].map((d) => ({ id: `${c.slug}:${d}`, conceptId: c.slug, difficulty: d }));
 }
 const knows = (known: string[]) => (q: EngineQuestion) => known.includes(q.conceptId);
 
@@ -32,13 +32,35 @@ describe("estimateMastery / statusFor", () => {
   });
 });
 
-describe("selectQuestions", () => {
-  it("spreads difficulty and caps at n", () => {
-    const pool = [1, 2, 3, 4, 5].map((d) => ({ id: `q${d}`, conceptId: "x", difficulty: d }));
-    const picked = selectQuestions(pool, 3);
-    expect(picked).toHaveLength(3);
-    // alternates easiest, hardest, next-easiest, then returns them sorted
-    expect(picked.map((q) => q.difficulty)).toEqual([1, 2, 5]);
+describe("adaptive question selection", () => {
+  it("starts at medium difficulty and adjusts upward or downward", () => {
+    let s = createSession(graph, "c-basics", bank);
+    expect(currentQuestion(s)?.difficulty).toBe(3);
+    s = recordAnswer(graph, s, bank, currentQuestion(s)!.id, true);
+    expect(currentQuestion(s)?.difficulty).toBe(4);
+
+    s = createSession(graph, "c-basics", bank);
+    s = recordAnswer(graph, s, bank, currentQuestion(s)!.id, false);
+    expect(currentQuestion(s)?.difficulty).toBe(2);
+  });
+
+  it("avoids recent questions and stops after two consistent results", () => {
+    let s = createSession(graph, "c-basics", bank, undefined, ["c-basics:3"]);
+    expect(currentQuestion(s)?.difficulty).toBe(2);
+    s = recordAnswer(graph, s, bank, currentQuestion(s)!.id, true);
+    s = recordAnswer(graph, s, bank, currentQuestion(s)!.id, true);
+    expect(s.answers).toHaveLength(2);
+    expect(s.assessed["c-basics"]).toBeDefined();
+    expect(s.finished).toBe(true);
+  });
+
+  it("respects the configured maximum when answers do not converge", () => {
+    let s = createSession(graph, "c-basics", bank, { questionsPerConcept: 3 });
+    const outcomes = [true, false, true];
+    for (const outcome of outcomes) s = recordAnswer(graph, s, bank, currentQuestion(s)!.id, outcome);
+    expect(s.answers).toHaveLength(3);
+    expect(s.assessed["c-basics"]).toBeDefined();
+    expect(s.finished).toBe(true);
   });
 });
 
@@ -72,7 +94,7 @@ describe("backward traversal", () => {
     // graphs depends on linked-lists, queues, stacks; queues and stacks share arrays.
     const { state } = runSimulation(graph, "graphs", bank, () => false);
     const arrayAnswers = state.answers.filter((a) => a.conceptId === "arrays");
-    expect(arrayAnswers).toHaveLength(3);
+    expect(arrayAnswers).toHaveLength(2);
   });
 
   it("reports multiple independent root causes", () => {
@@ -84,9 +106,14 @@ describe("backward traversal", () => {
     expect(r2.rootCauses.sort()).toEqual(["functions", "pointers"].sort());
   });
 
-  it("classifies a partly known concept as shaky", () => {
-    // Miss only the medium question: weighted mastery = (1+3+0.5)/(6+1) ~ 0.64, between 0.5 and 0.7.
-    const { result } = runSimulation(graph, "pointers", bank, (q) => !(q.conceptId === "pointers" && q.difficulty === 2));
+  it("classifies confidence using answer count and consistency", () => {
+    expect(confidenceFor([{ correct: true }])).toBe("low");
+    expect(confidenceFor([{ correct: true }, { correct: false }, { correct: true }])).toBe("medium");
+    expect(confidenceFor([{ correct: false }, { correct: false }])).toBe("high");
+  });
+
+  it("keeps a mixed three-answer concept assessable", () => {
+    const { result } = runSimulation(graph, "pointers", bank, (q) => q.difficulty === 2 || q.difficulty === 4);
     const item = result.assessed.find((i) => i.conceptId === "pointers")!;
     expect(item.status).toBe("shaky");
   });
@@ -127,7 +154,7 @@ describe("edge cases", () => {
 
   it("builds a partial result from an incomplete session", () => {
     let s = createSession(graph, "avl-trees", bank);
-    for (let i = 0; i < 3; i++) s = recordAnswer(graph, s, bank, currentQuestion(s)!.id, false);
+    for (const outcome of [false, true, false]) s = recordAnswer(graph, s, bank, currentQuestion(s)!.id, outcome);
     expect(s.finished).toBe(false);
     expect(Object.keys(s.assessed)).toEqual(["avl-trees"]);
   });

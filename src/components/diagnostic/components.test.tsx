@@ -14,16 +14,25 @@ const q = { id: "q1", conceptId: "c", body: "What is 7 / 2 in C integer division
 describe("QuestionCard", () => {
   it("lets the student select an option", () => {
     const onSelect = vi.fn();
-    render(<QuestionCard question={q} selected={null} feedback={null} onSelect={onSelect} />);
+    render(<QuestionCard question={q} selected={null} feedback={null} onSelect={onSelect} reported={false} reporting={false} onReport={() => {}} />);
     fireEvent.click(screen.getByRole("radio", { name: /^B/ }));
     expect(onSelect).toHaveBeenCalledWith(1);
   });
 
   it("shows explanation and locks options after feedback", () => {
-    render(<QuestionCard question={q} selected={0} feedback={{ isCorrect: false, correctIndex: 1, explanation: "Integer division drops the fraction.", duplicate: false }} onSelect={() => {}} />);
+    render(<QuestionCard question={q} selected={0} feedback={{ isCorrect: false, correctIndex: 1, explanation: "Integer division drops the fraction.", duplicate: false }} onSelect={() => {}} reported={false} reporting={false} onReport={() => {}} />);
     expect(screen.getByText("Not quite")).toBeInTheDocument();
     expect(screen.getByText(/drops the fraction/)).toBeInTheDocument();
     for (const r of screen.getAllByRole("radio")) expect(r).toBeDisabled();
+  });
+
+  it("allows reporting a question and acknowledges an existing report", () => {
+    const onReport = vi.fn();
+    const { rerender } = render(<QuestionCard question={q} selected={null} feedback={null} onSelect={() => {}} reported={false} reporting={false} onReport={onReport} />);
+    fireEvent.click(screen.getByRole("button", { name: "Report a bad question" }));
+    expect(onReport).toHaveBeenCalledOnce();
+    rerender(<QuestionCard question={q} selected={null} feedback={null} onSelect={() => {}} reported reporting={false} onReport={onReport} />);
+    expect(screen.getByRole("button", { name: "Question reported" })).toBeDisabled();
   });
 });
 
@@ -57,6 +66,7 @@ describe("RootCauseReveal", () => {
     expect(screen.getByText("Your StackTrace is ready.")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Pointers" })).toBeInTheDocument();
     expect(screen.getByText(/not a guaranteed cause/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/confidence/i).length).toBeGreaterThan(0);
     expect(screen.getByRole("link", { name: /Start Fixing My Foundation/ })).toHaveAttribute("href", "/learning-path/p1");
     expect(screen.getAllByRole("listitem").length).toBeGreaterThan(5);
   });

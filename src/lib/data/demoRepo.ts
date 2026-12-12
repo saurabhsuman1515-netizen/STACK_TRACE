@@ -22,9 +22,10 @@ interface DemoDB {
   mastery: Record<string, MasteryRecord>;
   history: MasteryHistoryRow[];
   paths: LearningPath[];
+  questionReports: { questionId: string; reportedAt: string }[];
 }
 
-const empty = (): DemoDB => ({ profile: null, sessions: [], answers: [], mastery: {}, history: [], paths: [] });
+const empty = (): DemoDB => ({ profile: null, sessions: [], answers: [], mastery: {}, history: [], paths: [], questionReports: [] });
 
 function load(): DemoDB {
   try {
@@ -79,8 +80,24 @@ export function createDemoRepo(): Repository {
     async getMasteryHistory() { return load().history; },
     async getAnswers() { return load().answers.map(({ sessionId, conceptId, isCorrect, answeredAt }) => ({ sessionId, conceptId, isCorrect, answeredAt })); },
 
+    async getRecentQuestionIds(_userId, limit, excludeSessionId) {
+      return load().answers
+        .filter((answer) => answer.sessionId !== excludeSessionId)
+        .sort((a, b) => b.answeredAt.localeCompare(a.answeredAt))
+        .slice(0, limit)
+        .map((answer) => answer.questionId);
+    },
+
     async getSessionAnswers(sessionId) {
       return load().answers.filter((a) => a.sessionId === sessionId).map((a) => ({ questionId: a.questionId, conceptId: a.conceptId, isCorrect: a.isCorrect }));
+    },
+
+    async reportQuestion(questionId) {
+      const db = load();
+      if (!db.questionReports.some((report) => report.questionId === questionId)) {
+        db.questionReports.push({ questionId, reportedAt: new Date().toISOString() });
+        save(db);
+      }
     },
 
     async startSession(target, threshold, qpc) {

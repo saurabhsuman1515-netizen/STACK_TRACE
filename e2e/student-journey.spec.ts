@@ -20,9 +20,14 @@ test("register, onboard, diagnose, review report, open path, and view history", 
   await page.getByRole("radio", { name: /C Basics/ }).click();
   await page.getByRole("button", { name: /Start diagnosing/ }).click();
 
-  for (let question = 0; question < 3; question++) {
+  for (let question = 0; question < 5; question++) {
     await page.getByRole("radio").first().click();
     await page.getByRole("button", { name: "Submit answer" }).click();
+    const report = page.getByRole("button", { name: "See my StackTrace" });
+    if (await report.isVisible()) {
+      await report.click();
+      break;
+    }
     const next = page.getByRole("button", { name: /^(Next|See my StackTrace)/ });
     await next.click();
   }
