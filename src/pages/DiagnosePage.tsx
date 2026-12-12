@@ -30,6 +30,8 @@ export default function DiagnosePage() {
 
   if (isLoading) return <PageSkeleton />;
   if (error || !idx) return <ErrorState message="Couldn't load the curriculum. Check your connection and try again." onRetry={() => refetch()} />;
+  if (sessions.isLoading) return <PageSkeleton />;
+  if (sessions.isError) return <ErrorState message="Couldn't load your active diagnoses." onRetry={() => sessions.refetch()} />;
   if (idx.curriculum.concepts.length === 0) return <EmptyState title="No curriculum yet" description="Run the seed script in Supabase to add the Data Structures curriculum." />;
 
   const target = targetId ? idx.byId.get(targetId) : undefined;
@@ -43,8 +45,8 @@ export default function DiagnosePage() {
       const id = await repo.startSession(target.id, DEFAULT_CONFIG.masteryThreshold, DEFAULT_CONFIG.questionsPerConcept);
       await qc.invalidateQueries({ queryKey: ["sessions"] });
       navigate(`/diagnose/${id}`);
-    } catch (e) {
-      toast.show(`Couldn't start the diagnosis: ${(e as Error).message}`, "error");
+    } catch {
+      toast.show("Couldn't start the diagnosis. Check your connection and try again.", "error");
       setStarting(false);
     }
   }

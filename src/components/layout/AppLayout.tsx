@@ -3,8 +3,9 @@ import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from "react
 import { Activity, History, LayoutDashboard, LogOut, Map, Menu, Moon, Network, Settings, Sun, User, X, Stethoscope } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
+import { useToast } from "@/context/ToastContext";
 import { useProfile } from "@/hooks/useData";
-import { ErrorBoundary, Logo, PageSkeleton } from "@/components/ui/primitives";
+import { ErrorBoundary, ErrorState, Logo, PageSkeleton } from "@/components/ui/primitives";
 import { cn } from "@/lib/utils";
 
 const NAV = [
@@ -28,6 +29,7 @@ export function ThemeToggle({ className }: { className?: string }) {
 
 function ProfileMenu() {
   const { user, signOut } = useAuth();
+  const toast = useToast();
   const { data: profile } = useProfile();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
@@ -50,7 +52,10 @@ function ProfileMenu() {
           <div className="px-3 py-2"><p className="truncate text-sm font-semibold">{name}</p><p className="truncate text-xs text-muted-fg">{user?.email}</p></div>
           <Link role="menuitem" to="/profile" onClick={() => setOpen(false)} className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm hover:bg-slate-500/10"><User className="h-4 w-4" />Profile</Link>
           <Link role="menuitem" to="/settings" onClick={() => setOpen(false)} className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm hover:bg-slate-500/10"><Settings className="h-4 w-4" />Settings</Link>
-          <button role="menuitem" onClick={async () => { await signOut(); navigate("/"); }} className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm text-alert hover:bg-alert/10"><LogOut className="h-4 w-4" />Sign out</button>
+          <button role="menuitem" onClick={async () => {
+            try { await signOut(); navigate("/"); }
+            catch { toast.show("Couldn't sign out. Check your connection and try again.", "error"); }
+          }} className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm text-alert hover:bg-alert/10"><LogOut className="h-4 w-4" />Sign out</button>
         </div>
       )}
     </div>
@@ -76,8 +81,9 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
 
 /** Authenticated shell: guards routes, redirects to onboarding, provides sidebar and mobile drawer. */
 export function AppLayout() {
-  const { user, loading, demo } = useAuth();
-  const { data: profile, isLoading: profileLoading, isError } = useProfile();
+  const { user, loading } = useAuth();
+  const profileQuery = useProfile();
+  const { data: profile, isLoading: profileLoading, isError } = profileQuery;
   const location = useLocation();
   const [drawer, setDrawer] = useState(false);
   useEffect(() => setDrawer(false), [location.pathname]);
@@ -85,6 +91,7 @@ export function AppLayout() {
   if (loading) return <div className="p-6"><PageSkeleton /></div>;
   if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   if (profileLoading) return <div className="p-6"><PageSkeleton /></div>;
+  if (isError) return <div className="p-6"><ErrorState message="We couldn't verify your profile. Check your connection and try again." onRetry={() => profileQuery.refetch()} /></div>;
   if (!isError && (!profile || !profile.onboarded) && location.pathname !== "/onboarding") return <Navigate to="/onboarding" replace />;
 
   return (
@@ -102,12 +109,6 @@ export function AppLayout() {
           <div className="hidden items-center gap-2 text-sm text-muted-fg md:flex"><Activity className="h-4 w-4 text-brand" />Debug your knowledge, not your confidence.</div>
           <div className="flex items-center gap-1"><ThemeToggle /><ProfileMenu /></div>
         </header>
-
-        {demo && (
-          <div role="note" className="bg-shaky/15 px-4 py-2 text-center text-xs text-amber-700 dark:text-amber-300">
-            Demo mode: Supabase isn't configured, so data stays on this device only.
-          </div>
-        )}
 
         <main className="mx-auto w-full max-w-6xl p-4 md:p-8">
           <ErrorBoundary key={location.pathname}><Outlet /></ErrorBoundary>

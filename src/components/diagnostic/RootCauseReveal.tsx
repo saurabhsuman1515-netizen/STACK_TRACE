@@ -40,6 +40,9 @@ export function RootCauseReveal({ idx, result, pathId }: Props) {
       <GlassCard>
         <h1 className="text-2xl font-bold">No diagnosis available</h1>
         <p className="mt-2 text-muted-fg">No questions were available for {target?.name ?? "this concept"} or its prerequisites, so nothing could be assessed.</p>
+        {pathId
+          ? <Link to={`/learning-path/${pathId}`} className="btn-primary mt-5">View the suggested path</Link>
+          : <Link to="/diagnose" className="btn-outline mt-5">Choose another concept</Link>}
       </GlassCard>
     );
   }

@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 
 export default function LearningPathPage() {
   const { id = "" } = useParams();
-  const { idx, isLoading: curLoading, error: curError } = useCurriculum();
+  const { idx, isLoading: curLoading, error: curError, refetch: refetchCurriculum } = useCurriculum();
   const mastery = useMastery();
   const pathQ = useQuery({ queryKey: ["path", id], queryFn: () => repo.getLearningPath(id), enabled: !!id });
   const qc = useQueryClient();
@@ -21,12 +21,13 @@ export default function LearningPathPage() {
   const toggle = useMutation({
     mutationFn: ({ itemId, completed }: { itemId: string; completed: boolean }) => repo.setPathItemCompleted(itemId, completed),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["path", id] }); qc.invalidateQueries({ queryKey: ["paths"] }); },
-    onError: (e) => toast.show(`Couldn't update progress: ${(e as Error).message}`, "error"),
+    onError: () => toast.show("Couldn't update progress. Check your connection and try again.", "error"),
   });
 
-  if (curLoading || pathQ.isLoading) return <PageSkeleton />;
-  if (curError || !idx) return <ErrorState message="Couldn't load the curriculum." />;
+  if (curLoading || pathQ.isLoading || mastery.isLoading) return <PageSkeleton />;
+  if (curError || !idx) return <ErrorState message="Couldn't load the curriculum." onRetry={() => refetchCurriculum()} />;
   if (pathQ.error) return <ErrorState message="Couldn't load this learning path." onRetry={() => pathQ.refetch()} />;
+  if (mastery.isError) return <ErrorState message="Couldn't load your mastery records." onRetry={() => mastery.refetch()} />;
   const path = pathQ.data;
   if (!path) return <ErrorState message="Learning path not found." />;
 

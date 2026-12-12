@@ -1,8 +1,9 @@
 import { lazy, Suspense } from "react";
-import { Route, Routes } from "react-router-dom";
+import { Route, Routes, useLocation } from "react-router-dom";
 import { AppLayout } from "@/components/layout/AppLayout";
+import { BackendHealthNotice } from "@/components/layout/BackendHealthNotice";
 import { PublicLayout } from "@/components/layout/PublicLayout";
-import { PageSkeleton } from "@/components/ui/primitives";
+import { ErrorBoundary, PageSkeleton } from "@/components/ui/primitives";
 import { AboutPage, FeaturesPage, LandingPage, NotFoundPage } from "@/pages/PublicPages";
 import { ForgotPasswordPage, LoginPage, RegisterPage } from "@/pages/AuthPages";
 import { OnboardingPage, ProfilePage, SettingsPage } from "@/pages/AccountPages";
@@ -17,32 +18,38 @@ import HistoryPage from "@/pages/HistoryPage";
 const KnowledgeMapPage = lazy(() => import("@/pages/KnowledgeMapPage"));
 
 export default function App() {
+  const location = useLocation();
   return (
-    <Suspense fallback={<div className="p-6"><PageSkeleton /></div>}>
-      <Routes>
-        <Route element={<PublicLayout />}>
-          <Route path="/" element={<LandingPage />} />
-          <Route path="/about" element={<AboutPage />} />
-          <Route path="/features" element={<FeaturesPage />} />
-        </Route>
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/register" element={<RegisterPage />} />
-        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-        <Route path="/onboarding" element={<OnboardingPage />} />
-        <Route element={<AppLayout />}>
-          <Route path="/dashboard" element={<DashboardPage />} />
-          <Route path="/diagnose" element={<DiagnosePage />} />
-          <Route path="/diagnose/:sessionId" element={<DiagnoseSessionPage />} />
-          <Route path="/learning-path/:id" element={<LearningPathPage />} />
-          <Route path="/knowledge-map" element={<KnowledgeMapPage />} />
-          <Route path="/subjects" element={<SubjectsPage />} />
-          <Route path="/subjects/:id" element={<SubjectDetailPage />} />
-          <Route path="/history" element={<HistoryPage />} />
-          <Route path="/profile" element={<ProfilePage />} />
-          <Route path="/settings" element={<SettingsPage />} />
-        </Route>
-        <Route element={<PublicLayout />}><Route path="*" element={<NotFoundPage />} /></Route>
-      </Routes>
-    </Suspense>
+    <>
+      <BackendHealthNotice />
+      <ErrorBoundary key={location.pathname}>
+        <Suspense fallback={<div className="p-6"><PageSkeleton /></div>}>
+          <Routes>
+            <Route element={<PublicLayout />}>
+              <Route path="/" element={<LandingPage />} />
+              <Route path="/about" element={<AboutPage />} />
+              <Route path="/features" element={<FeaturesPage />} />
+            </Route>
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/register" element={<RegisterPage />} />
+            <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+            <Route path="/onboarding" element={<OnboardingPage />} />
+            <Route element={<AppLayout />}>
+              <Route path="/dashboard" element={<DashboardPage />} />
+              <Route path="/diagnose" element={<DiagnosePage />} />
+              <Route path="/diagnose/:sessionId" element={<DiagnoseSessionPage />} />
+              <Route path="/learning-path/:id" element={<LearningPathPage />} />
+              <Route path="/knowledge-map" element={<KnowledgeMapPage />} />
+              <Route path="/subjects" element={<SubjectsPage />} />
+              <Route path="/subjects/:id" element={<SubjectDetailPage />} />
+              <Route path="/history" element={<HistoryPage />} />
+              <Route path="/profile" element={<ProfilePage />} />
+              <Route path="/settings" element={<SettingsPage />} />
+            </Route>
+            <Route element={<PublicLayout />}><Route path="*" element={<NotFoundPage />} /></Route>
+          </Routes>
+        </Suspense>
+      </ErrorBoundary>
+    </>
   );
 }

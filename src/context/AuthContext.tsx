@@ -96,7 +96,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(null);
       return;
     }
-    await supabase.auth.signOut();
+    const { error } = await supabase.auth.signOut();
+    if (error) throw new Error(friendlyAuthError(error.message));
     setUser(null);
   }, []);
 

@@ -40,8 +40,9 @@ export default function KnowledgeMapPage() {
     return { states, masteryMap, pathIds, visible };
   }, [records, activePath, showPath, sample, query, semester, subject, idx]);
 
-  if (isLoading || mastery.isLoading) return <PageSkeleton />;
+  if (isLoading || mastery.isLoading || paths.isLoading) return <PageSkeleton />;
   if (error || !idx) return <ErrorState message="Couldn't load the curriculum." onRetry={() => refetch()} />;
+  if (mastery.isError || paths.isError) return <ErrorState message="Couldn't load your map progress." onRetry={() => { mastery.refetch(); paths.refetch(); }} />;
 
   const semesters = [...new Set(idx.curriculum.concepts.map((c) => c.semester))].sort((a, b) => a - b);
   const sel = selected ? idx.byId.get(selected) : undefined;

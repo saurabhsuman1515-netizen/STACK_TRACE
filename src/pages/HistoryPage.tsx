@@ -32,9 +32,11 @@ export default function HistoryPage() {
     });
   }, [idx, mastery.data]);
 
-  if (isLoading || sessions.isLoading) return <PageSkeleton />;
+  if (isLoading || sessions.isLoading || answers.isLoading || history.isLoading || mastery.isLoading || paths.isLoading) return <PageSkeleton />;
   if (error || !idx) return <ErrorState message="Couldn't load your history." onRetry={() => refetch()} />;
-  if (sessions.error) return <ErrorState message="Couldn't load your sessions." onRetry={() => sessions.refetch()} />;
+  if (sessions.isError || answers.isError || history.isError || mastery.isError || paths.isError) {
+    return <ErrorState message="Some history data couldn't be loaded. Check your connection and try again." onRetry={() => { sessions.refetch(); answers.refetch(); history.refetch(); mastery.refetch(); paths.refetch(); }} />;
+  }
 
   const list = sessions.data ?? [];
   const nm = (id: string) => idx.byId.get(id)?.name ?? "Unknown";

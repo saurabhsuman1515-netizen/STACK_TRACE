@@ -6,17 +6,19 @@ import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
 import { useToast } from "@/context/ToastContext";
 import { useProfile } from "@/hooks/useData";
-import { GlassCard, Logo, PageSkeleton } from "@/components/ui/primitives";
+import { ErrorState, GlassCard, Logo, PageSkeleton } from "@/components/ui/primitives";
 import { ProfileForm, type ProfileValues } from "./ProfileForm";
 
 export function OnboardingPage() {
   const { user } = useAuth();
-  const { data: profile, isLoading } = useProfile();
+  const profileQuery = useProfile();
+  const { data: profile, isLoading } = profileQuery;
   const qc = useQueryClient();
   const navigate = useNavigate();
   const toast = useToast();
   if (!user) return <Navigate to="/login" replace />;
   if (isLoading) return <div className="p-6"><PageSkeleton /></div>;
+  if (profileQuery.isError) return <div className="mx-auto max-w-xl p-6"><ErrorState message="We couldn't load your profile. Check your connection and try again." onRetry={() => profileQuery.refetch()} /></div>;
   const demoName = (() => { try { return localStorage.getItem("stacktrace-demo-name") ?? ""; } catch { return ""; } })();
   return (
     <div className="mx-auto grid min-h-screen max-w-xl place-items-center p-4">
@@ -34,7 +36,7 @@ export function OnboardingPage() {
                 await repo.saveProfile(user.id, { ...v, onboarded: true });
                 await qc.invalidateQueries({ queryKey: ["profile"] });
                 navigate("/dashboard", { replace: true });
-              } catch (e) { toast.show(`Couldn't save your profile: ${(e as Error).message}`, "error"); }
+              } catch { toast.show("Couldn't save your profile. Check your connection and try again.", "error"); }
             }}
           />
         </GlassCard>
@@ -45,10 +47,12 @@ export function OnboardingPage() {
 
 export function ProfilePage() {
   const { user } = useAuth();
-  const { data: profile, isLoading } = useProfile();
+  const profileQuery = useProfile();
+  const { data: profile, isLoading } = profileQuery;
   const qc = useQueryClient();
   const toast = useToast();
   if (isLoading || !user) return <PageSkeleton />;
+  if (profileQuery.isError) return <ErrorState message="We couldn't load your profile. Check your connection and try again." onRetry={() => profileQuery.refetch()} />;
   return (
     <div className="max-w-xl space-y-6">
       <header><p className="label-mono">Account</p><h1 className="mt-1 text-3xl font-bold">Profile</h1><p className="text-sm text-muted-fg">{user.email}</p></header>
@@ -58,7 +62,7 @@ export function ProfilePage() {
           submitLabel="Save changes"
           onSubmit={async (v) => {
             try { await repo.saveProfile(user.id, v); await qc.invalidateQueries({ queryKey: ["profile"] }); toast.show("Profile saved.", "success"); }
-            catch (e) { toast.show(`Couldn't save: ${(e as Error).message}`, "error"); }
+            catch { toast.show("Couldn't save your profile. Check your connection and try again.", "error"); }
           }}
         />
       </GlassCard>
@@ -103,7 +107,10 @@ export function SettingsPage() {
         <p className="mt-1 text-sm text-muted-fg">The app shell installs for faster loading and shows an offline page without a connection. Diagnostics, progress and the knowledge map need an internet connection, and private student data is never cached.</p>
       </GlassCard>
       <GlassCard>
-        <button className="btn-outline" onClick={async () => { await signOut(); navigate("/"); }}>Sign out</button>
+        <button className="btn-outline" onClick={async () => {
+          try { await signOut(); navigate("/"); }
+          catch { toast.show("Couldn't sign out. Check your connection and try again.", "error"); }
+        }}>Sign out</button>
         <p className="mt-3 text-xs text-muted-fg">Need help? <Link className="text-brand hover:underline" to="/about">About StackTrace</Link></p>
       </GlassCard>
     </div>

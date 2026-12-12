@@ -20,7 +20,7 @@ function Stat({ label, value, icon, tone }: { label: string; value: number; icon
 
 export default function DashboardPage() {
   const { user } = useAuth();
-  const { data: profile } = useProfile();
+  const profile = useProfile();
   const { idx, isLoading, error, refetch } = useCurriculum();
   const mastery = useMastery();
   const sessions = useSessions();
@@ -31,8 +31,11 @@ export default function DashboardPage() {
   const records = useMemo(() => (sample && idx ? sampleMastery(idx) : mastery.data ?? []), [sample, idx, mastery.data]);
   const weekly = useMemo(() => weeklyActivity(answers.data ?? []), [answers.data]);
 
-  if (isLoading || mastery.isLoading || sessions.isLoading) return <PageSkeleton />;
+  if (isLoading || profile.isLoading || mastery.isLoading || sessions.isLoading || answers.isLoading || paths.isLoading) return <PageSkeleton />;
   if (error || !idx) return <ErrorState message="Couldn't load your dashboard. Check your connection and try again." onRetry={() => refetch()} />;
+  if (profile.isError || mastery.isError || sessions.isError || answers.isError || paths.isError) {
+    return <ErrorState message="Some dashboard data couldn't be loaded. Check your connection and try again." onRetry={() => { profile.refetch(); mastery.refetch(); sessions.refetch(); answers.refetch(); paths.refetch(); }} />;
+  }
 
   const total = idx.curriculum.concepts.length;
   const mastered = records.filter((r) => r.status === "mastered").length;
@@ -46,13 +49,13 @@ export default function DashboardPage() {
   const recommended = records.filter((r) => r.status === "gap").sort((a, b) => a.mastery - b.mastery).slice(0, 3);
   const assessed = new Set(records.map((r) => r.conceptId));
   const unassessed = idx.curriculum.concepts.filter((c) => !assessed.has(c.id)).slice(0, 3);
-  const name = profile?.fullName || user?.email || "Student";
+  const name = profile.data?.fullName || user?.email || "Student";
 
   return (
     <div className="space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="label-mono">{profile ? `Semester ${profile.semester} · ${profile.branch}` : ""}</p>
+          <p className="label-mono">{profile.data ? `Semester ${profile.data.semester} · ${profile.data.branch}` : ""}</p>
           <h1 className="mt-1 text-3xl font-bold">Welcome back, {name.split(" ")[0]}</h1>
           <p className="text-sm text-muted-fg">{active.length} active diagnostic session{active.length === 1 ? "" : "s"} · {mastered} of {total} concepts mastered</p>
         </div>

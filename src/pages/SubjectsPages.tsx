@@ -6,8 +6,9 @@ import { EmptyState, ErrorState, GlassCard, PageSkeleton, ProgressBar, StatusBad
 export function SubjectsPage() {
   const { idx, isLoading, error, refetch } = useCurriculum();
   const mastery = useMastery();
-  if (isLoading) return <PageSkeleton />;
+  if (isLoading || mastery.isLoading) return <PageSkeleton />;
   if (error || !idx) return <ErrorState message="Couldn't load subjects." onRetry={() => refetch()} />;
+  if (mastery.isError) return <ErrorState message="Couldn't load your subject progress." onRetry={() => mastery.refetch()} />;
   const mastered = new Set((mastery.data ?? []).filter((m) => m.status === "mastered").map((m) => m.conceptId));
   return (
     <div className="space-y-6">
@@ -39,8 +40,9 @@ export function SubjectDetailPage() {
   const { id = "" } = useParams();
   const { idx, isLoading, error, refetch } = useCurriculum();
   const mastery = useMastery();
-  if (isLoading) return <PageSkeleton />;
+  if (isLoading || mastery.isLoading) return <PageSkeleton />;
   if (error || !idx) return <ErrorState message="Couldn't load this subject." onRetry={() => refetch()} />;
+  if (mastery.isError) return <ErrorState message="Couldn't load your subject progress." onRetry={() => mastery.refetch()} />;
   const subject = idx.curriculum.subjects.find((s) => s.id === id);
   if (!subject) return <ErrorState message="Subject not found." />;
   const status = new Map((mastery.data ?? []).map((m) => [m.conceptId, m.status]));
@@ -69,6 +71,7 @@ export function SubjectDetailPage() {
           </div>
         </section>
       ))}
+      {concepts.length === 0 && <EmptyState title="No concepts in this subject yet" description="This curriculum hasn't been seeded with concepts for this subject." />}
     </div>
   );
 }
